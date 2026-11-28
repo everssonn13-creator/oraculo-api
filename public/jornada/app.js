@@ -1,0 +1,566 @@
+import * as R from "./regras.js";
+
+const { ESPECIES, brl } = R;
+const CHAVE = "upagrana:v1";
+const CHAVE_SENHA = "upagrana:senha";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hoje = () => R.hojeISO();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const nomeMes = (m) => `${MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`;
+const dataBR = (d) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const pct = (v) => `${Math.round(v * 100)}%`;
+const lerNumero = (v) => {
+  if (typeof v === "number") return v;
+  const t = String(v || "").trim().replace(/[R$\s]/g, "");
+  return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t) || 0;
+};
+
+// ================= Estado e persistência =================
+let estado = carregarLocal();
+function carregarLocal() {
+  try {
+    const e = JSON.parse(localStorage.getItem(CHAVE));
+    if (e && e.perfil && Array.isArray(e.movs)) return { ...R.estadoInicial(), ...e };
+  } catch {}
+  return R.estadoInicial();
+}
+let timerSync = null;
+function salvar() {
+  estado.atualizadoEm = new Date().toISOString();
+  try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch {}
+  clearTimeout(timerSync);
+  timerSync = setTimeout(enviarServidor, 800);
+}
+
+let syncDisponivel = true;
+const senhaHeader = () => { try { return localStorage.getItem(CHAVE_SENHA) || ""; } catch { return ""; } };
+function marcarSync(txt, titulo = "") { const el = $("#sync"); el.textContent = txt; el.title = titulo; }
+async function chamarApi(metodo, corpo) {
+  const r = await fetch("/api/jornada/estado", {
+    method: metodo,
+    headers: { "Content-Type": "application/json", "x-jornada-senha": senhaHeader() },
+    body: corpo ? JSON.stringify(corpo) : undefined
+  });
+  if (r.status === 401) {
+    const s = prompt("Senha de sincronização do Upa Grana:");
+    if (s) { try { localStorage.setItem(CHAVE_SENHA, s); } catch {} return chamarApi(metodo, corpo); }
+    throw new Error("sem senha");
+  }
+  if (!r.ok) throw new Error("http " + r.status);
+  return r.json();
+}
+async function baixarServidor() {
+  try {
+    const { estado: remoto, persistente } = await chamarApi("GET");
+    if (remoto && (!estado.atualizadoEm || remoto.atualizadoEm > estado.atualizadoEm)) {
+      estado = { ...R.estadoInicial(), ...remoto };
+      try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch {}
+      render();
+    } else if (!remoto && estado.atualizadoEm) enviarServidor();
+    marcarSync(persistente ? "☁️ salvo" : "☁️ temporário", persistente ? "Sincronizado com o servidor" : "Servidor sem DATA_DIR: use Exportar backup de vez em quando");
+  } catch {
+    syncDisponivel = false;
+    marcarSync("📱 local", "Salvando só neste aparelho");
+  }
+}
+async function enviarServidor() {
+  if (!syncDisponivel) return;
+  try { await chamarApi("PUT", { estado }); marcarSync("☁️ salvo"); }
+  catch { marcarSync("⚠️ offline", "Não consegui salvar no servidor; ficou salvo neste aparelho"); }
+}
+
+// ================= Snapshot para detectar eventos (subiu de nível, evoluiu...) =================
+function snapshot() {
+  const s = R.saldos(estado);
+  const xp = R.xpTotal(estado);
+  const niveis = Object.fromEntries(Object.keys(ESPECIES).map((id) => [id, R.nivelPorSaldo(s[id])]));
+  return { niveis, xp, nivelT: R.nivelTreinador(xp), chefe: R.chefeDoMes(estado, R.mesDe(hoje())).derrotado };
+}
+function compararEventos(antes) {
+  const depois = snapshot();
+  const fila = [];
+  for (const id of estado.time) {
+    const a = antes.niveis[id], d = depois.niveis[id];
+    if (d === a) continue;
+    const ea = R.estagioPorNivel(a), ed = R.estagioPorNivel(d);
+    if (ea === -1 && ed >= 0) fila.push({ tipo: "chocou", id, est: ed });
+    else if (ed > ea) fila.push({ tipo: "evoluiu", id, de: ea, para: ed });
+    else if (d > a) toast(ESPECIES[id].formas[Math.max(0, ed)], `${R.nomeAtual(id, R.saldoParaNivel(d))} subiu para o nível ${d}!`);
+    else toast("💢", `${R.nomeAtual(id, R.saldoParaNivel(Math.max(d, 1)))} caiu para o nível ${d}.`);
+  }
+  if (!antes.chefe && depois.chefe) {
+    const c = R.chefeDoMes(estado, R.mesDe(hoje()));
+    fila.push({ tipo: "chefe", chefe: c });
+  }
+  checarInsignias(fila);
+  const xpDepois = R.xpTotal(estado), nivelDepois = R.nivelTreinador(xpDepois);
+  if (xpDepois > antes.xp) toast("⭐", `+${xpDepois - antes.xp} XP`);
+  if (nivelDepois > antes.nivelT) fila.push({ tipo: "treinador", nivel: nivelDepois });
+  tocarFila(fila);
+}
+function checarInsignias(fila) {
+  const novas = R.insigniasConquistadas(estado).filter((id) => !estado.insignias[id]);
+  if (!novas.length) return;
+  for (const id of novas) {
+    estado.insignias[id] = hoje();
+    const ins = R.INSIGNIAS.find((i) => i.id === id);
+    fila.push({ tipo: "insignia", ins });
+  }
+  salvar();
+}
+
+// ================= Animações =================
+async function tocarFila(fila) {
+  render();
+  for (const ev of fila) await mostrarEvento(ev);
+  render();
+}
+function mostrarEvento(ev) {
+  return new Promise((resolve) => {
+    const box = $("#evento");
+    let html = "";
+    if (ev.tipo === "chocou") {
+      const e = ESPECIES[ev.id];
+      html = palco("🥚", "piscando") + `<h2>O ovo está chocando...</h2><p>&nbsp;</p>`;
+      setTimeout(() => {
+        box.innerHTML = palco(e.formas[ev.est], "surge") + `<h2>${esc(e.nomes[ev.est])} nasceu!</h2><p>Tipo ${esc(e.tipo)} · guardião de ${esc(e.pilar)}</p><button class="botao">Bem-vindo ao time!</button>`;
+        confete(); fecharCom(box, resolve);
+      }, 1600);
+    } else if (ev.tipo === "evoluiu") {
+      const e = ESPECIES[ev.id];
+      html = palco(e.formas[ev.de], "piscando") + `<h2>O quê? ${esc(e.nomes[ev.de])} está evoluindo!</h2><p>&nbsp;</p>`;
+      setTimeout(() => {
+        box.innerHTML = palco(e.formas[ev.para], "surge e" + ev.para) + `<h2>${esc(e.nomes[ev.de])} evoluiu para ${esc(e.nomes[ev.para])}!</h2><p>Seu pilar de ${esc(e.pilar.toLowerCase())} ficou mais forte.</p><button class="botao">Incrível!</button>`;
+        confete(); fecharCom(box, resolve);
+      }, 2200);
+    } else if (ev.tipo === "chefe") {
+      html = palco(ev.chefe.emoji, "surge") + `<h2>${esc(ev.chefe.nome)} foi derrotado!</h2><p>${ev.chefe.critico ? "GOLPE CRÍTICO! +500 XP" : "+300 XP"} · a sequência de vitórias aumenta seu multiplicador de XP</p><button class="botao">Vitória!</button>`;
+      setTimeout(confete, 100);
+    } else if (ev.tipo === "insignia") {
+      html = palco(ev.ins.icone, "surge") + `<h2>Insígnia ${esc(ev.ins.nome)}!</h2><p>${esc(ev.ins.desc)} · +${ev.ins.xp} XP</p><button class="botao">Guardar na mochila</button>`;
+    } else if (ev.tipo === "treinador") {
+      html = palco("🎖️", "surge") + `<h2>Treinador nível ${ev.nivel}!</h2><p>${esc(R.tituloTreinador(ev.nivel))}</p><button class="botao">Bora upar!</button>`;
+    }
+    box.innerHTML = html;
+    box.hidden = false;
+    if (ev.tipo !== "chocou" && ev.tipo !== "evoluiu") fecharCom(box, resolve);
+  });
+}
+const palco = (emoji, cls = "") => `<div><div class="palco" style="margin:auto"><div class="raios"></div><div class="bicho forma ${cls}">${emoji}</div></div></div>`;
+function fecharCom(box, resolve) {
+  const b = box.querySelector("button");
+  const fim = () => { box.hidden = true; resolve(); };
+  if (b) { b.onclick = fim; b.focus(); } else setTimeout(fim, 1500);
+}
+function confete() {
+  const cores = ["#ff5fa2", "#f5c518", "#4f8cff", "#22c3a6", "#a070ff", "#ff7a3d"];
+  for (let i = 0; i < 60; i++) {
+    const c = document.createElement("i");
+    c.className = "confete";
+    c.style.left = Math.random() * 100 + "vw";
+    c.style.background = cores[i % cores.length];
+    c.style.animationDuration = 1.6 + Math.random() * 1.8 + "s";
+    c.style.animationDelay = Math.random() * 0.4 + "s";
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 4000);
+  }
+}
+function toast(icone, texto) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = `<span>${icone}</span>${esc(texto)}`;
+  $("#toasts").appendChild(t);
+  setTimeout(() => t.remove(), 3300);
+}
+
+// ================= Render =================
+function render() {
+  renderInicio();
+  renderTime();
+  renderConquistas();
+  renderDiario();
+}
+
+function spriteHTML(id, saldo, extra = "") {
+  const e = ESPECIES[id];
+  const n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
+  if (est < 0) return `<div class="forma ovo ${extra}">🥚</div>`;
+  const en = R.energia(estado, id);
+  return `<div class="forma e${est} ${en && en.pct < 50 ? "fome" : ""} ${extra}">${e.formas[est]}</div>`;
+}
+
+function renderInicio() {
+  const p = estado.perfil;
+  const xp = R.xpTotal(estado), nv = R.nivelTreinador(xp);
+  const xpA = R.xpParaNivelTreinador(nv), xpB = R.xpParaNivelTreinador(nv + 1);
+  const seq = R.sequenciaAtual(estado), mult = R.multiplicador(R.sequenciaAte(R.historicoChefes(estado), R.historicoChefes(estado).length - 1));
+  const mes = R.mesDe(hoje());
+  const pat = R.patrimonio(estado);
+  const insig = Object.keys(estado.insignias).length;
+  const lider = [...estado.time].sort((a, b) => R.saldos(estado)[b] - R.saldos(estado)[a])[0];
+  const sLider = R.saldos(estado)[lider] || 0;
+  const avatar = sLider > 0 ? ESPECIES[lider].formas[R.estagioPorNivel(R.nivelPorSaldo(sLider))] : "🧢";
+
+  $("#card-treinador").innerHTML = `
+    <div class="avatar">${avatar}</div>
+    <div>
+      <h3>${esc(p.nome || "Treinador")} <span class="pixel" style="font-size:15px">NV ${nv}</span></h3>
+      <div class="titulo">${esc(R.tituloTreinador(nv))}</div>
+      <div class="barra xp"><i style="width:${Math.min(100, ((xp - xpA) / (xpB - xpA)) * 100)}%"></i></div>
+      <div class="legenda"><span>${xp} XP</span><span>faltam ${xpB - xp} p/ nv ${nv + 1}</span></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><small>Patrimônio</small><b>${brl(pat)}</b></div>
+      <div class="stat"><small>Sequência</small><b>🔥 ${seq} ${seq === 1 ? "mês" : "meses"}</b></div>
+      <div class="stat"><small>Multiplicador</small><b>×${mult.toFixed(1)} XP</b></div>
+    </div>
+    <div class="legenda" style="grid-column:1/-1;margin:0"><span>🏅 ${insig}/${R.INSIGNIAS.length} insígnias</span><span>Taxa de poupança em ${nomeMes(mes)}: <b>${pct(R.taxaPoupanca(estado, mes))}</b> (meta ${p.metaPct}%)</span></div>`;
+
+  const c = R.chefeDoMes(estado, mes);
+  const hpPct = c.hpMax > 0 ? (c.hp / c.hpMax) * 100 : 100;
+  const [a, m] = mes.split("-").map(Number);
+  const diasRest = new Date(a, m, 0).getDate() - Number(hoje().slice(8));
+  $("#card-chefe").innerHTML = c.hpMax <= 0
+    ? `<div class="rotulo">CHEFE DO MÊS</div><p>Configure sua renda e a meta de poupança em ⚙️ para enfrentar o chefe do mês.</p><button class="botao" data-acao="config">Configurar</button>`
+    : `<div class="arena">
+        <div>
+          <div class="rotulo">CHEFE DE ${nomeMes(mes).toUpperCase()} · ${diasRest} DIA(S) RESTANTES</div>
+          <div class="chefe-nome">${esc(c.nome)}</div>
+          <div class="fala">“${esc(c.fala)}”</div>
+          <div class="barra hp ${hpPct < 25 ? "baixo" : hpPct < 55 ? "medio" : ""}"><i style="width:${hpPct}%"></i></div>
+          <div class="legenda"><span>HP ${brl(c.hp)} / ${brl(c.hpMax)}</span><span>dano: ${brl(c.dano)}</span></div>
+        </div>
+        <div class="chefe-emoji ${c.derrotado ? "derrotado" : ""}">${c.emoji}</div>
+      </div>
+      ${c.derrotado
+        ? `<div class="vitoria">🏆 Derrotado! ${c.critico ? "Golpe crítico (150% da meta)!" : `Chegue a ${brl(c.hpMax * 1.5)} para um golpe crítico.`}</div>`
+        : `<div class="alerta">Cada real aportado é dano. A meta é ${p.metaPct}% da renda (${brl(R.rendaDoMes(estado, mes))}).</div>`}`;
+
+  $("#card-professor").innerHTML = `<div class="avatar">🦉</div><div class="balao"><div class="rotulo" style="margin-bottom:6px">PROFESSORA CORUJA DIZ</div>${R.dicasProfessor(estado).map((d) => `<p>${esc(d)}</p>`).join("")}</div>`;
+
+  const sem = R.semanaISO(hoje());
+  const feitas = estado.missoes[sem] || [];
+  $("#lista-missoes").innerHTML = R.missoesDaSemana(sem).map((mi) => {
+    const pr = R.progressoMissao(estado, mi);
+    const ok = feitas.includes(mi.id);
+    return `<div class="missao ${ok ? "feita" : ""}">
+      <div class="ico">${mi.icone}</div>
+      <div><b>${esc(mi.titulo)}</b><small>${ok ? "✅ Concluída" : esc(pr.texto)} · +${mi.xp} XP</small></div>
+      ${ok ? "" : `<button class="botao mini" data-missao="${mi.id}" ${pr.feito ? "" : "disabled"}>${mi.auto ? "Resgatar" : "Cumpri!"}</button>`}
+    </div>`;
+  }).join("");
+}
+
+function renderTime() {
+  const s = R.saldos(estado);
+  const pat = R.patrimonio(estado);
+  const custo = estado.perfil.custoVida || 0;
+  const rendUlt = estado.movs.filter((m) => m.tipo === "rendimento" && m.data >= R.somarMes(R.mesDe(hoje()), -11) + "-01").reduce((a, m) => a + m.valor, 0) / 12;
+  $("#resumo-time").innerHTML = `
+    <div class="stat"><small>Patrimônio</small><b>${brl(pat)}</b></div>
+    <div class="stat"><small>Reserva cobre</small><b>${custo ? (s.reserva / custo).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " meses" : "—"}</b></div>
+    <div class="stat"><small>Renda passiva/mês</small><b>${brl(rendUlt)}</b></div>`;
+  $("#grade-time").innerHTML = estado.time.map((id) => {
+    const e = ESPECIES[id], saldo = s[id] || 0, n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
+    if (est < 0) return `<button class="criatura ovo-card" style="--cor:${e.cor}" data-criatura="${id}">
+      <div class="sprite">${spriteHTML(id, 0)}</div>
+      <h4>Ovo misterioso</h4><span class="tipo">${esc(e.tipo)}</span>
+      <div class="saldo">${esc(e.pilar)}<br>Faça um aporte para chocar</div></button>`;
+    const nA = R.saldoParaNivel(n), nB = R.saldoParaNivel(Math.min(R.NIVEL_MAX, n + 1));
+    const prog = n >= R.NIVEL_MAX ? 100 : ((saldo - nA) / (nB - nA)) * 100;
+    const en = R.energia(estado, id);
+    return `<button class="criatura" style="--cor:${e.cor}" data-criatura="${id}">
+      <div class="sprite">${spriteHTML(id, saldo)}</div>
+      <div class="cab"><h4>${esc(e.nomes[est])}</h4><span class="nv">NV ${n}</span></div>
+      <span class="tipo">${esc(e.tipo)}</span>
+      <div class="saldo">${brl(saldo)}</div>
+      <div class="barra"><i style="width:${prog}%"></i></div>
+      <div class="legenda"><span>${pat > 0 ? pct(saldo / pat) : "0%"} do total</span><span>${en ? (en.pct < 50 ? "😫 com fome" : en.pct < 100 ? "😐 " + en.pct + "%" : "😄 cheio") : ""}</span></div>
+    </button>`;
+  }).join("");
+}
+
+function renderConquistas() {
+  $("#grade-insignias").innerHTML = R.INSIGNIAS.map((i) => {
+    const d = estado.insignias[i.id];
+    return `<div class="insignia ${d ? "ganha" : "bloqueada"}" title="${esc(i.desc)}">
+      <span class="ico">${i.icone}</span><b>${esc(i.nome)}</b><small>${d ? "Ganha em " + dataBR(d) : esc(i.desc)}</small></div>`;
+  }).join("");
+  const hist = R.historicoChefes(estado).reverse();
+  $("#lista-chefes").innerHTML = hist.map((h) => `<div class="linha">
+    <div class="ico">${h.emoji}</div>
+    <div><b>${esc(h.nome)}</b><small>${nomeMes(h.mes)} · ${brl(h.dano)} de ${brl(h.hpMax)}</small></div>
+    <span class="selo ${h.derrotado ? "ok" : h.emAndamento ? "and" : "no"}">${h.derrotado ? (h.critico ? "CRÍTICO" : "VENCEU") : h.emAndamento ? "EM LUTA" : "FUGIU"}</span>
+  </div>`).join("") || `<div class="vazio">Nenhuma batalha ainda.</div>`;
+}
+
+function renderDiario() {
+  const hist = R.historicoChefes(estado).reverse();
+  const rend = (mes) => estado.movs.filter((m) => m.tipo === "rendimento" && R.mesDe(m.data) === mes).reduce((a, m) => a + m.valor, 0);
+  $("#tabela-meses").innerHTML = `<table><thead><tr><th>Mês</th><th>Renda</th><th>Guardado</th><th>Taxa</th><th>Rendimentos</th></tr></thead><tbody>${hist.map((h) => {
+    const r = R.rendaDoMes(estado, h.mes), g = R.aporteLiquidoMes(estado, h.mes);
+    return `<tr><td>${nomeMes(h.mes)}</td><td><button class="del" style="margin:0;color:inherit;font-weight:800" data-renda-mes="${h.mes}" title="Editar renda do mês">${brl(r)} ✎</button></td><td class="${g >= 0 ? "pos" : "neg"}">${brl(g)}</td><td>${r ? pct(g / r) : "—"}</td><td>${brl(rend(h.mes))}</td></tr>`;
+  }).join("")}</tbody></table>`;
+
+  const rotulo = { aporte: ["⬆️", "Aporte", "pos", "+"], resgate: ["⬇️", "Resgate", "neg", "−"], rendimento: ["🍯", "Rendimento", "pos", "+"], ajuste: ["🔄", "Atualização de saldo", "", ""] };
+  const movs = [...estado.movs].sort((a, b) => (b.data + b.id).localeCompare(a.data + a.id));
+  $("#lista-movs").innerHTML = movs.slice(0, 300).map((m) => {
+    const [ic, nome, cls, sinal] = rotulo[m.tipo];
+    const e = ESPECIES[m.pilar];
+    const v = m.tipo === "ajuste" ? (m.valor >= 0 ? "+" : "−") + brl(Math.abs(m.valor)) : sinal + brl(m.valor);
+    return `<div class="linha"><div class="ico">${ic}</div>
+      <div><b>${nome} · ${esc(e?.pilar || m.pilar)}</b><small>${dataBR(m.data)}${m.nota ? " · " + esc(m.nota) : ""}</small></div>
+      <div class="valor ${m.tipo === "ajuste" ? (m.valor >= 0 ? "pos" : "neg") : cls}">${v}<button class="del" data-del="${m.id}" aria-label="Apagar">🗑</button></div></div>`;
+  }).join("") || `<div class="vazio">Seu diário está vazio. Toque em ＋ para registrar o primeiro aporte.</div>`;
+}
+
+// ================= Modais =================
+function abrirModal(html, aoMontar) {
+  $("#modal-conteudo").innerHTML = html;
+  $("#modal").hidden = false;
+  aoMontar?.($("#modal-conteudo"));
+}
+function fecharModal() { $("#modal").hidden = true; }
+
+function modalMov(tipoInicial = "aporte", pilarInicial = null) {
+  let tipo = tipoInicial;
+  let pilar = pilarInicial || R.progressoMissao(estado, R.MISSOES.find((m) => m.id === "pilar_fraco")).alvo || estado.time[0];
+  const tipos = { aporte: "⬆️ Aporte", rendimento: "🍯 Rendimento", resgate: "⬇️ Resgate", ajuste: "🔄 Saldo real" };
+  abrirModal(`<h3>Registrar movimento</h3>
+    <div class="seg" id="seg-tipo">${Object.entries(tipos).map(([k, v]) => `<button data-tipo="${k}">${v}</button>`).join("")}</div>
+    <div class="escolha-pilar" id="esc-pilar">${estado.time.map((id) => {
+      const e = ESPECIES[id], s = R.saldos(estado)[id];
+      const est = R.estagioPorNivel(R.nivelPorSaldo(s));
+      return `<button data-pilar="${id}" style="--cor:${e.cor}"><span>${est < 0 ? "🥚" : e.formas[est]}</span>${esc(e.pilar)}</button>`;
+    }).join("")}</div>
+    <div class="duas">
+      <label class="campo"><span id="rot-valor">Valor (R$)</span><input id="f-valor" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+      <label class="campo"><span>Data</span><input id="f-data" type="date" value="${hoje()}"></label>
+    </div>
+    <label class="campo"><span>Observação (opcional)</span><input id="f-nota" maxlength="80" placeholder="ex.: Tesouro Selic, ITSA4, MXRF11..."></label>
+    <div class="previa" id="previa"></div>
+    <div class="rodape-botoes"><button class="botao" id="f-salvar">Confirmar</button></div>`, (el) => {
+    const atualizar = () => {
+      el.querySelectorAll("[data-tipo]").forEach((b) => b.classList.toggle("on", b.dataset.tipo === tipo));
+      el.querySelectorAll("[data-pilar]").forEach((b) => b.classList.toggle("on", b.dataset.pilar === pilar));
+      const s = R.saldos(estado)[pilar] || 0;
+      $("#rot-valor", el).textContent = tipo === "ajuste" ? `Saldo atual real (hoje: ${brl(s)})` : "Valor (R$)";
+      const v = lerNumero($("#f-valor", el).value);
+      const novo = tipo === "ajuste" ? v : tipo === "resgate" ? Math.max(0, s - v) : s + v;
+      const n0 = R.nivelPorSaldo(s), n1 = R.nivelPorSaldo(novo);
+      const e0 = R.estagioPorNivel(n0), e1 = R.estagioPorNivel(n1);
+      let msg = `${R.nomeAtual(pilar, s)} · NV ${n0}`;
+      if (v > 0 || tipo === "ajuste") {
+        msg += ` → NV ${n1}`;
+        if (e0 < 0 && e1 >= 0) msg += " · 🥚 o ovo vai chocar!";
+        else if (e1 > e0) msg += ` · ✨ vai evoluir para ${ESPECIES[pilar].nomes[e1]}!`;
+        else if (n1 < n0) msg += " · 💢 vai perder nível";
+        if (tipo === "aporte") msg += ` · +${Math.round(v / 10)}+ XP`;
+        if (tipo === "resgate") msg += " · resgates curam o chefe do mês";
+      } else {
+        const pr = R.projecaoEvolucao(estado, pilar);
+        if (pr) msg += ` · faltam ${brl(pr.falta)} para a próxima evolução (NV ${pr.alvoNivel})`;
+      }
+      $("#previa", el).textContent = msg;
+    };
+    el.addEventListener("click", (ev) => {
+      const t = ev.target.closest("[data-tipo]"), p = ev.target.closest("[data-pilar]");
+      if (t) { tipo = t.dataset.tipo; atualizar(); }
+      if (p) { pilar = p.dataset.pilar; atualizar(); }
+    });
+    $("#f-valor", el).addEventListener("input", atualizar);
+    $("#f-salvar", el).onclick = () => {
+      const v = lerNumero($("#f-valor", el).value);
+      const data = $("#f-data", el).value || hoje();
+      const nota = $("#f-nota", el).value.trim();
+      if (!(v > 0) && tipo !== "ajuste") return toast("⚠️", "Informe um valor maior que zero.");
+      if (tipo === "ajuste" && !(v >= 0)) return toast("⚠️", "Informe o saldo real.");
+      const s = R.saldos(estado)[pilar] || 0;
+      if (tipo === "resgate" && v > s + 0.001) return toast("⚠️", `Esse pilar só tem ${brl(s)}.`);
+      const antes = snapshot();
+      const valor = tipo === "ajuste" ? Math.round((v - s) * 100) / 100 : v;
+      if (tipo === "ajuste" && valor === 0) return toast("🔄", "Saldo já está igual.");
+      estado.movs.push({ id: uid(), data, tipo, pilar, valor, nota });
+      salvar(); fecharModal(); compararEventos(antes);
+    };
+    atualizar();
+    setTimeout(() => $("#f-valor", el).focus(), 50);
+  });
+}
+
+function modalCriatura(id) {
+  const e = ESPECIES[id], s = R.saldos(estado)[id] || 0, n = R.nivelPorSaldo(s), est = R.estagioPorNivel(n);
+  const pr = R.projecaoEvolucao(estado, id), en = R.energia(estado, id), ritmo = R.ritmoMensal(estado, id);
+  const proxNv = Math.min(R.NIVEL_MAX, n + 1);
+  const aportado = estado.movs.filter((m) => m.pilar === id && m.tipo === "aporte").reduce((a, m) => a + m.valor, 0);
+  const rend = estado.movs.filter((m) => m.pilar === id && m.tipo === "rendimento").reduce((a, m) => a + m.valor, 0);
+  abrirModal(`<div class="detalhe-topo" style="--cor:${e.cor}">
+      ${spriteHTML(id, s)}
+      <h3>${est < 0 ? "Ovo de " + esc(e.nomes[0]) : esc(e.nomes[est])}</h3>
+      <span class="tipo criatura" style="--cor:${e.cor};display:inline-block;padding:2px 8px;border-radius:6px;background:${e.cor};color:#1a1530;font-weight:900;font-size:11px;border:0;box-shadow:none">${esc(e.tipo)} · ${esc(e.pilar)}</span>
+      <div class="evolucoes">${e.formas.map((f, i) => `<span class="${i > est ? "apagada" : ""}" title="${esc(e.nomes[i])}">${f}</span>${i < 2 ? `<small>nv ${R.EVOLUCOES[i]} ▸</small>` : ""}`).join("")}</div>
+    </div>
+    <p class="muted" style="text-align:center;margin:0">${esc(e.dica)}</p>
+    <div class="info-lista">
+      <div><span>Nível</span><b>${n} ${n < R.NIVEL_MAX ? `(próximo em ${brl(R.saldoParaNivel(proxNv) - s)})` : "MÁX"}</b></div>
+      <div><span>Saldo</span><b>${brl(s)}</b></div>
+      <div><span>Total aportado</span><b>${brl(aportado)}</b></div>
+      <div><span>Rendimentos recebidos</span><b>${brl(rend)}</b></div>
+      <div><span>Ritmo (média 3 meses)</span><b>${brl(ritmo)}/mês</b></div>
+      <div><span>Próxima evolução</span><b>${pr ? `NV ${pr.alvoNivel} · ${pr.meses ? `~${pr.meses} ${pr.meses === 1 ? "mês" : "meses"} no ritmo atual` : `faltam ${brl(pr.falta)}`}` : "Forma final 👑"}</b></div>
+      <div><span>Energia</span><b>${en ? `${en.pct}% · último aporte há ${en.dias} dia(s)` : "—"}</b></div>
+    </div>
+    <div class="acoes-grade">
+      <button class="botao" data-mov="aporte">⬆️ Aportar</button>
+      <button class="botao sec" data-mov="rendimento">🍯 Rendimento</button>
+      <button class="botao sec" data-mov="ajuste">🔄 Saldo real</button>
+      <button class="botao sec" data-mov="resgate">⬇️ Resgatar</button>
+    </div>`, (el) => {
+    el.querySelectorAll("[data-mov]").forEach((b) => (b.onclick = () => modalMov(b.dataset.mov, id)));
+  });
+}
+
+function modalTime() {
+  let sel = [...estado.time];
+  abrirModal(`<h3>Monte seu time (até 6)</h3>
+    <p class="muted" style="margin-top:-6px">Cada criatura é um pilar dos seus investimentos. As que saírem do time continuam com o saldo guardado.</p>
+    <div class="escolha-pilar" id="esc-time">${Object.entries(ESPECIES).map(([id, e]) => `<button data-id="${id}" style="--cor:${e.cor}"><span>${e.formas[2]}</span>${esc(e.pilar)}</button>`).join("")}</div>
+    <div class="previa" id="cont"></div>
+    <div class="rodape-botoes"><button class="botao" id="salvar-time">Salvar time</button></div>`, (el) => {
+    const upd = () => {
+      el.querySelectorAll("[data-id]").forEach((b) => b.classList.toggle("on", sel.includes(b.dataset.id)));
+      $("#cont", el).textContent = `${sel.length}/6 no time`;
+    };
+    el.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-id]"); if (!b) return;
+      const id = b.dataset.id;
+      if (sel.includes(id)) sel = sel.filter((x) => x !== id);
+      else if (sel.length < R.TAMANHO_TIME) sel.push(id);
+      else toast("🎒", "O time já tem 6. Tire uma criatura primeiro.");
+      upd();
+    });
+    $("#salvar-time", el).onclick = () => {
+      if (!sel.length) return toast("⚠️", "Escolha pelo menos uma criatura.");
+      estado.time = Object.keys(ESPECIES).filter((id) => sel.includes(id));
+      salvar(); fecharModal(); render();
+    };
+    upd();
+  });
+}
+
+function modalConfig(primeiraVez = false) {
+  const p = estado.perfil, mes = R.mesDe(hoje());
+  abrirModal(`<h3>${primeiraVez ? "Bem-vindo, treinador! 🧢" : "Configurações"}</h3>
+    ${primeiraVez ? `<p class="muted" style="margin-top:-6px">Seu time começa com 6 ovos, um para cada pilar de investimento. Cada real guardado faz eles chocarem, subirem de nível e evoluírem. Todo mês aparece um chefe: derrote-o guardando a sua meta.</p>` : ""}
+    <label class="campo"><span>Seu nome de treinador</span><input id="c-nome" value="${esc(p.nome)}" maxlength="30" placeholder="Ash... digo, você"></label>
+    <div class="duas">
+      <label class="campo"><span>Renda mensal líquida (R$)</span><input id="c-renda" inputmode="decimal" value="${p.renda || ""}" placeholder="5000"></label>
+      <label class="campo"><span>Meta de poupança (%)</span><input id="c-meta" inputmode="numeric" value="${p.metaPct}" placeholder="20"><small>HP do chefe = renda × meta</small></label>
+    </div>
+    <label class="campo"><span>Custo de vida mensal (R$)</span><input id="c-custo" inputmode="decimal" value="${p.custoVida || ""}" placeholder="3500"><small>Usado para medir a reserva de emergência (meta: 6 meses)</small></label>
+    ${primeiraVez ? "" : `<label class="campo"><span>Renda recebida em ${nomeMes(mes)} (se foi diferente)</span><input id="c-renda-mes" inputmode="decimal" value="${estado.rendaMes[mes] ?? ""}" placeholder="${p.renda || ""}"><small>13º, bônus, férias... aumenta o HP do chefe deste mês</small></label>
+    <label class="campo"><span>Tema</span><select id="c-tema"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>`}
+    <div class="rodape-botoes"><button class="botao" id="c-salvar">${primeiraVez ? "Começar a jornada!" : "Salvar"}</button></div>
+    ${primeiraVez ? "" : `<h3 style="margin-top:22px">Backup</h3>
+    <div class="rodape-botoes" style="justify-content:flex-start">
+      <button class="botao sec mini" id="c-exp">⬇️ Exportar</button>
+      <label class="botao sec mini" style="cursor:pointer">⬆️ Importar<input type="file" id="c-imp" accept="application/json" hidden></label>
+      <button class="botao perigo mini" id="c-zerar">Recomeçar do zero</button>
+    </div>`}
+    <p class="aviso-legal">O Upa Grana é um jogo para criar o hábito de guardar e investir. As dicas são regras gerais de educação financeira, não recomendação de investimento.</p>`, (el) => {
+    const tema = $("#c-tema", el);
+    if (tema) { try { tema.value = localStorage.getItem("upagrana:tema") || ""; } catch {} }
+    $("#c-salvar", el).onclick = () => {
+      const antes = snapshot();
+      p.nome = $("#c-nome", el).value.trim();
+      p.renda = lerNumero($("#c-renda", el).value);
+      p.metaPct = Math.max(1, Math.min(90, Math.round(lerNumero($("#c-meta", el).value) || 20)));
+      p.custoVida = lerNumero($("#c-custo", el).value);
+      const rm = $("#c-renda-mes", el);
+      if (rm) { const v = rm.value.trim(); if (v) estado.rendaMes[mes] = lerNumero(v); else delete estado.rendaMes[mes]; }
+      if (tema) { try { localStorage.setItem("upagrana:tema", tema.value); } catch {} aplicarTema(); }
+      salvar(); fecharModal();
+      compararEventos(antes);
+      if (primeiraVez) setTimeout(() => toast("🥚", "Toque em ＋ e faça seu primeiro aporte para chocar um ovo!"), 400);
+    };
+    $("#c-exp", el)?.addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(estado, null, 2)], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = `upa-grana-${hoje()}.json`; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    $("#c-imp", el)?.addEventListener("change", async (ev) => {
+      try {
+        const e = JSON.parse(await ev.target.files[0].text());
+        if (!e.perfil || !Array.isArray(e.movs)) throw new Error();
+        if (!confirm("Substituir o progresso atual pelo backup?")) return;
+        estado = { ...R.estadoInicial(), ...e }; salvar(); fecharModal(); render(); toast("✅", "Backup importado.");
+      } catch { toast("⚠️", "Arquivo inválido."); }
+    });
+    $("#c-zerar", el)?.addEventListener("click", () => {
+      if (!confirm("Apagar todo o progresso? Isso não pode ser desfeito (exporte um backup antes).")) return;
+      estado = R.estadoInicial(); salvar(); fecharModal(); render(); modalConfig(true);
+    });
+  });
+}
+
+function aplicarTema() {
+  let t = ""; try { t = localStorage.getItem("upagrana:tema") || ""; } catch {}
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+}
+
+// ================= Eventos globais =================
+document.addEventListener("click", (ev) => {
+  const t = ev.target;
+  if (t.closest("[data-fechar]")) return fecharModal();
+  const aba = t.closest(".aba");
+  if (aba) {
+    document.querySelectorAll(".aba").forEach((b) => b.classList.toggle("ativa", b === aba));
+    document.querySelectorAll(".tela").forEach((s) => s.classList.toggle("ativa", s.id === "tela-" + aba.dataset.tela));
+    window.scrollTo({ top: 0 });
+    return;
+  }
+  const cri = t.closest("[data-criatura]");
+  if (cri) return modalCriatura(cri.dataset.criatura);
+  const mis = t.closest("[data-missao]");
+  if (mis && !mis.disabled) {
+    const sem = R.semanaISO(hoje());
+    const antes = snapshot();
+    estado.missoes[sem] = [...(estado.missoes[sem] || []), mis.dataset.missao];
+    salvar(); compararEventos(antes);
+    return;
+  }
+  const del = t.closest("[data-del]");
+  if (del) {
+    const m = estado.movs.find((x) => x.id === del.dataset.del);
+    if (m && confirm(`Apagar ${m.tipo} de ${brl(Math.abs(m.valor))} em ${dataBR(m.data)}?`)) {
+      const antes = snapshot();
+      estado.movs = estado.movs.filter((x) => x.id !== m.id);
+      salvar(); compararEventos(antes);
+    }
+    return;
+  }
+  const rm = t.closest("[data-renda-mes]");
+  if (rm) {
+    const mes = rm.dataset.rendaMes;
+    const v = prompt(`Renda recebida em ${nomeMes(mes)} (vazio = usar a renda padrão):`, estado.rendaMes[mes] ?? "");
+    if (v === null) return;
+    const antes = snapshot();
+    if (v.trim()) estado.rendaMes[mes] = lerNumero(v); else delete estado.rendaMes[mes];
+    salvar(); compararEventos(antes);
+    return;
+  }
+  if (t.closest('[data-acao="config"]')) return modalConfig();
+});
+$("#fab").onclick = () => modalMov();
+$("#btn-config").onclick = () => modalConfig();
+$("#btn-editar-time").onclick = modalTime;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#modal").hidden) fecharModal(); });
+
+// ================= Início =================
+aplicarTema();
+render();
+checarInsignias([]);
+baixarServidor().then(() => { if (!estado.perfil.renda && !estado.movs.length) modalConfig(true); });

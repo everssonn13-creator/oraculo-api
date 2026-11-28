@@ -1,12 +1,37 @@
 # Oráculo — API
 
-Dois produtos no mesmo servidor Express:
+Três produtos no mesmo servidor Express:
 
 | Rota | Produto |
 |---|---|
+| `/jornada/` | **Upa Grana** — jogo de criaturas para upar seus investimentos pessoais |
 | `POST /oraculo` | Oráculo Financeiro (registro de despesas — já existente) |
 | `/saneamento/` | **Centris IA** — inteligência comercial do saneamento (configurado para a Pieralisi do Brasil) |
 | `/api/saneamento/*` | API da plataforma de saneamento |
+
+## Upa Grana
+
+Jogo para criar o hábito de guardar e investir. Cada pilar dos seus investimentos é uma criatura do seu time (até 6):
+
+| Criatura | Pilar | Tipo |
+|---|---|---|
+| 🐢 Cascudo → Casco-Forte → Muralha Ancestral | Reserva de emergência | Escudo |
+| 🦫 Castorzinho → Castor Construtor → Castor Barragem | Renda fixa | Juros |
+| 🐮 Bezerrim → 🐃 Novilho Bravo → 🐂 Touro Dourado | Ações | Fogo |
+| 🐛 Larvinha → 🐝 Operária → Rainha da Colmeia | Fundos imobiliários | Renda |
+| 🐥 Filhote Errante → 🦅 Águia Viajante → Águia Global | Exterior | Vento |
+| 🌱 Brotinho → 🌿 Árvore Sábia → 🌳 Carvalho Milenar | Longo prazo / Previdência | Natureza |
+| 🦎 Lagartix → 🐲 Dragão Volátil → 🐉 Dragão Lendário | Cripto (opcional) | Caos |
+| 🐴 Potrinho → 🦄 Unicórnio → Unicórnio Alado | Metas e sonhos (opcional) | Sonho |
+
+- **Ovo → nascimento**: o primeiro aporte num pilar choca o ovo.
+- **Nível** = saldo do pilar (nível L exige R$ 10 × L²: R$ 1 mil = nv 10, R$ 10 mil = nv 31, R$ 100 mil = nv 100). Evolui no nv 16 e no nv 36.
+- **Energia**: sem aporte há mais de 30 dias a criatura fica com fome; resgates tiram nível.
+- **Chefe do mês**: HP = renda × meta de poupança (%). Cada real aportado é dano. Vencer dá XP e aumenta a **sequência**, que multiplica o XP dos aportes (até ×2). Guardar 150% da meta é golpe crítico.
+- **Missões semanais** (3 por semana, algumas verificadas automaticamente), **15 insígnias**, **nível e título de treinador**, dicas da Professora Coruja e projeção de quando cada criatura evolui no ritmo atual.
+- Regras do jogo em `public/jornada/regras.js` (testadas em `test/jornada.test.js`).
+
+O progresso fica no navegador e é sincronizado em `DATA_DIR/upa-grana.json` (`GET/PUT /api/jornada/estado`) para usar no celular e no computador. Defina `JORNADA_SENHA` para exigir senha (o app pede uma vez e lembra). Há exportar/importar backup em ⚙️.
 
 ## Centris IA
 
@@ -54,10 +79,11 @@ e monta estudos de mercado completos (ETE/ETA, lodo e centrífugas, licitações
 | `OPENAI_API_KEY` | Alternativa: assessor com OpenAI (padrão `gpt-4o-mini`) quando não há chave da Anthropic |
 | `SANEAMENTO_MODEL` | Opcional — troca o modelo do provedor ativo |
 | `CENTRIS_EMPRESA` | Empresa cliente das análises (padrão `Pieralisi do Brasil`); perfil em `saneamento/conhecimento/perfil-empresa-cliente.md` |
-| `DATA_DIR` | Pasta onde ficam os documentos enviados pelo app (na Railway, aponte para um Volume, ex.: `/data`) |
+| `DATA_DIR` | Pasta onde ficam os documentos enviados pelo Centris e o progresso do Upa Grana (na Railway, aponte para um Volume, ex.: `/data`) |
 | `SANEAMENTO_ADMIN_SENHA` | Opcional — exige senha para adicionar/remover documentos da base |
 | `OPENAI_BASE_URL` | Opcional — endpoint compatível com a API OpenAI |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Oráculo Financeiro |
+| `JORNADA_SENHA` | Opcional — senha para sincronizar o progresso do Upa Grana (recomendado: o servidor é público) |
 
 ### Rodar
 

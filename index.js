@@ -14,6 +14,7 @@ import {
 } from "./chat/memory.store.js";
 import { saneamentoRouter } from "./saneamento/router.js";
 import { iniciarRadar } from "./saneamento/radar.js";
+import { criarRouterJornada } from "./jornada/router.js";
 
 /* ======================================================
    2️⃣ SUPABASE
@@ -34,8 +35,8 @@ app.use(express.json({ limit: "25mb" }));
 ====================================================== */
 app.use((req, res, next) => {
   res.setHeader("Access-Control-Allow-Origin", "*");
-  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-admin-senha");
-  res.setHeader("Access-Control-Allow-Methods", "POST, GET, DELETE, OPTIONS");
+  res.setHeader("Access-Control-Allow-Headers", "Content-Type, Authorization, x-admin-senha, x-jornada-senha");
+  res.setHeader("Access-Control-Allow-Methods", "POST, GET, PUT, DELETE, OPTIONS");
   if (req.method === "OPTIONS") return res.sendStatus(200);
   next();
 });
@@ -717,6 +718,12 @@ if (!hasValue && !hasExpenseVerb && !isReportRequest) {
 app.use("/api/saneamento", saneamentoRouter);
 app.use("/saneamento", express.static(fileURLToPath(new URL("./public/saneamento", import.meta.url))));
 app.get("/", (req, res) => res.redirect("/saneamento/"));
+
+/* ======================================================
+   1️⃣6️⃣½ UPA GRANA — JOGO DE INVESTIMENTOS PESSOAIS
+====================================================== */
+app.use("/api/jornada", criarRouterJornada());
+app.use("/jornada", express.static(fileURLToPath(new URL("./public/jornada", import.meta.url))));
 
 /* ======================================================
    1️⃣7️⃣ START

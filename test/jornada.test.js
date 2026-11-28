@@ -1,0 +1,114 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import os from "node:os";
+import path from "node:path";
+import fs from "node:fs/promises";
+import express from "express";
+import * as R from "../public/jornada/regras.js";
+import { criarRouterJornada, validarEstado } from "../jornada/router.js";
+
+const base = (movs = [], perfil = {}) => ({
+  ...R.estadoInicial("2026-09-01"),
+  perfil: { nome: "T", renda: 5000, metaPct: 20, custoVida: 3000, inicio: "2026-09", ...perfil },
+  movs: movs.map((m, i) => ({ id: String(i), nota: "", ...m }))
+});
+
+test("nível e evolução crescem com o saldo do pilar", () => {
+  assert.equal(R.nivelPorSaldo(0), 0);
+  assert.equal(R.nivelPorSaldo(5), 1);
+  assert.equal(R.nivelPorSaldo(1000), 10);
+  assert.equal(R.nivelPorSaldo(100000), 100);
+  assert.equal(R.nivelPorSaldo(1e9), 100);
+  assert.equal(R.estagioPorNivel(0), -1);
+  assert.equal(R.estagioPorNivel(15), 0);
+  assert.equal(R.estagioPorNivel(16), 1);
+  assert.equal(R.estagioPorNivel(36), 2);
+});
+
+test("saldos somam aportes e rendimentos, descontam resgates e aplicam ajustes", () => {
+  const e = base([
+    { data: "2026-09-02", tipo: "aporte", pilar: "acoes", valor: 1000 },
+    { data: "2026-09-10", tipo: "rendimento", pilar: "acoes", valor: 20 },
+    { data: "2026-09-12", tipo: "resgate", pilar: "acoes", valor: 120 },
+    { data: "2026-09-20", tipo: "ajuste", pilar: "acoes", valor: -50 }
+  ]);
+  assert.equal(R.saldos(e).acoes, 850);
+  assert.equal(R.aporteLiquidoMes(e, "2026-09"), 880); // rendimento e ajuste não contam como esforço
+});
+
+test("chefe do mês: HP = renda × meta, dano = aportes líquidos", () => {
+  const e = base([{ data: "2026-09-05", tipo: "aporte", pilar: "reserva", valor: 1000 }]);
+  const c = R.chefeDoMes(e, "2026-09");
+  assert.equal(c.hpMax, 1000);
+  assert.equal(c.derrotado, true);
+  assert.equal(c.critico, false);
+  e.rendaMes["2026-10"] = 10000;
+  assert.equal(R.chefeDoMes(e, "2026-10").hpMax, 2000);
+  assert.equal(R.chefeDoMes(e, "2026-11").nome, "Black Friday Sombria");
+});
+
+test("sequência de chefes vencidos aumenta o multiplicador de XP", () => {
+  const e = base([
+    { data: "2026-09-05", tipo: "aporte", pilar: "reserva", valor: 1000 },
+    { data: "2026-10-05", tipo: "aporte", pilar: "reserva", valor: 1000 },
+    { data: "2026-11-05", tipo: "aporte", pilar: "reserva", valor: 500 }
+  ]);
+  assert.equal(R.sequenciaAtual(e, "2026-11-20"), 2); // set e out vencidos, nov em andamento
+  const h = R.historicoChefes(e, "2026-11-20");
+  assert.equal(R.multiplicador(R.sequenciaAte(h, 2)), 1.2);
+  // XP: 100 + 100×1.1 + 50×1.2 de aportes + 2 chefes × 300
+  assert.equal(R.xpTotal(e, "2026-11-20"), 100 + 110 + 60 + 600);
+});
+
+test("insígnias e missões automáticas", () => {
+  const e = base([
+    { data: "2026-11-23", tipo: "aporte", pilar: "reserva", valor: 9000 },
+    { data: "2026-11-24", tipo: "aporte", pilar: "acoes", valor: 3000 }
+  ], { inicio: "2026-11" });
+  const ins = R.insigniasConquistadas(e, "2026-11-25");
+  for (const id of ["primeiro_aporte", "mil", "dez_mil", "reserva3", "primeira_evolucao", "chefe", "critico", "taxa30"]) assert.ok(ins.includes(id), id);
+  assert.ok(!ins.includes("reserva6"));
+  const dois = R.MISSOES.find((m) => m.id === "dois_aportes");
+  assert.equal(R.progressoMissao(e, dois, "2026-11-25").feito, true);
+  assert.equal(R.progressoMissao(e, dois, "2026-12-02").feito, false); // semana nova
+  const ms = R.missoesDaSemana("2026-W48");
+  assert.equal(ms.length, 3);
+  assert.equal(new Set(ms.map((m) => m.id)).size, 3);
+});
+
+test("semana ISO", () => {
+  assert.equal(R.semanaISO("2026-11-28"), "2026-W48");
+  assert.equal(R.semanaISO("2027-01-01"), "2026-W53");
+  assert.equal(R.inicioSemana("2026-11-28"), "2026-11-23");
+});
+
+test("projeção de evolução usa o ritmo dos últimos meses", () => {
+  const e = base([
+    { data: "2026-09-05", tipo: "aporte", pilar: "fiis", valor: 500 },
+    { data: "2026-10-05", tipo: "aporte", pilar: "fiis", valor: 500 }
+  ]);
+  const p = R.projecaoEvolucao(e, "fiis", "2026-11-10");
+  assert.equal(p.alvoNivel, 16);
+  assert.equal(p.falta, 2560 - 1000);
+  assert.ok(p.meses > 0);
+});
+
+test("API salva e devolve o estado, com senha opcional", async () => {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), "upa-"));
+  const app = express();
+  app.use(express.json());
+  app.use("/api/jornada", criarRouterJornada({ arquivo: path.join(dir, "e.json"), senha: "abc" }));
+  const srv = app.listen(0);
+  const url = `http://127.0.0.1:${srv.address().port}/api/jornada/estado`;
+  try {
+    assert.equal((await fetch(url)).status, 401);
+    const h = { "Content-Type": "application/json", "x-jornada-senha": "abc" };
+    assert.deepEqual(await (await fetch(url, { headers: h })).json(), { estado: null, persistente: Boolean(process.env.DATA_DIR) });
+    const estado = base([{ data: "2026-09-05", tipo: "aporte", pilar: "reserva", valor: 10 }]);
+    assert.equal((await fetch(url, { method: "PUT", headers: h, body: JSON.stringify({ estado }) })).status, 200);
+    assert.equal((await (await fetch(url, { headers: h })).json()).estado.movs.length, 1);
+    const ruim = { ...estado, movs: [{ data: "x", tipo: "aporte", valor: 1 }] };
+    assert.equal((await fetch(url, { method: "PUT", headers: h, body: JSON.stringify({ estado: ruim }) })).status, 400);
+  } finally { srv.close(); }
+  assert.equal(validarEstado(null), "estado inválido");
+});
