@@ -112,3 +112,39 @@ test("API salva e devolve o estado, com senha opcional", async () => {
   } finally { srv.close(); }
   assert.equal(validarEstado(null), "estado inválido");
 });
+
+test("renda semanal: renda do mês conta os dias de pagamento (4 ou 5)", () => {
+  const e = base([], { frequencia: "semanal", diaPagamento: 5, renda: 600, metaPct: 20 });
+  assert.equal(R.pagamentosNoMes("2026-11", 5), 4);
+  assert.equal(R.pagamentosNoMes("2027-01", 5), 5);
+  assert.equal(R.rendaDoMes(e, "2026-11"), 2400);
+  assert.equal(R.rendaDoMes(e, "2027-01"), 3000);
+  assert.equal(R.chefeDoMes(e, "2027-01").hpMax, 600);
+});
+
+test("chefinho da semana e contas semanais/mensais", () => {
+  const e = base([
+    { data: "2026-11-23", tipo: "aporte", pilar: "reserva", valor: 70 },
+    { data: "2026-11-27", tipo: "aporte", pilar: "acoes", valor: 60 }
+  ], { frequencia: "semanal", renda: 600, metaPct: 20, inicio: "2026-11" });
+  const c = R.chefinhoDaSemana(e, "2026-11-28");
+  assert.equal(c.hpMax, 120);
+  assert.equal(c.dano, 130);
+  assert.equal(c.derrotado, true);
+  assert.equal(c.ini, "2026-11-23");
+  assert.equal(R.historicoChefinhos(e, "2026-11-28").filter((h) => h.derrotado).length, 1);
+  e.contas = [{ nome: "Aluguel", valor: 1300, frequencia: "mensal" }, { nome: "Mercado", valor: 60, frequencia: "semanal" }];
+  assert.equal(Math.round(R.custoMensal(e)), 1300 + 260);
+  assert.equal(Math.round(R.sobraSemanal(e)), Math.round(600 - (1300 + 260) * 12 / 52));
+});
+
+test("lê valores em formato britânico e brasileiro", () => {
+  assert.equal(R.lerNumero("1,200.50"), 1200.5);
+  assert.equal(R.lerNumero("1.200,50"), 1200.5);
+  assert.equal(R.lerNumero("12.50"), 12.5);
+  assert.equal(R.lerNumero("12,50"), 12.5);
+  assert.equal(R.lerNumero("1,200"), 1200);
+  assert.equal(R.lerNumero("£ 30"), 30);
+  R.definirMoeda("GBP");
+  assert.match(R.dinheiro(12.5), /£/);
+});

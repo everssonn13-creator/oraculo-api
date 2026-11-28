@@ -15,8 +15,8 @@ export const TIME_PADRAO = ["reserva", "rendafixa", "acoes", "fiis", "exterior",
 export const TAMANHO_TIME = 6;
 
 // ---------- Nível da criatura: cresce com o saldo do pilar ----------
-// Nível L exige saldo de R$ 10 × L²  →  R$ 1 mil = nv 10 · R$ 10 mil = nv 31 · R$ 100 mil = nv 100
-export const EVOLUCOES = [16, 36]; // nv 16 ≈ R$ 2.560 · nv 36 ≈ R$ 12.960
+// Nível L exige saldo de 10 × L² (na moeda escolhida)  →  1 mil = nv 10 · 10 mil = nv 31 · 100 mil = nv 100
+export const EVOLUCOES = [16, 36]; // nv 16 ≈ 2.560 · nv 36 ≈ 12.960
 export const NIVEL_MAX = 100;
 export const saldoParaNivel = (n) => 10 * n * n;
 export function nivelPorSaldo(saldo) {
@@ -58,7 +58,8 @@ const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a +
 export function estadoInicial(hoje = hojeISO()) {
   return {
     versao: 1,
-    perfil: { nome: "", renda: 0, metaPct: 20, custoVida: 0, inicio: mesDe(hoje) },
+    perfil: { nome: "", moeda: "GBP", frequencia: "semanal", diaPagamento: 5, renda: 0, metaPct: 20, custoVida: 0, inicio: mesDe(hoje) },
+    contas: [],        // { id, nome, valor, frequencia: semanal|mensal }
     time: [...TIME_PADRAO],
     movs: [],          // { id, data, tipo: aporte|resgate|rendimento|ajuste, pilar, valor, nota }
     rendaMes: {},      // { "2026-11": 5200 } — renda real do mês (senão usa perfil.renda)
@@ -77,7 +78,30 @@ export function saldos(estado) {
   return s;
 }
 export const patrimonio = (estado) => Object.values(saldos(estado)).reduce((a, b) => a + b, 0);
-export const rendaDoMes = (estado, mes) => Number(estado.rendaMes?.[mes] ?? estado.perfil.renda) || 0;
+export const SEMANAS_POR_MES = 52 / 12;
+export const DIAS_SEMANA = ["domingo", "segunda", "terça", "quarta", "quinta", "sexta", "sábado"];
+export const ehSemanal = (estado) => estado.perfil.frequencia === "semanal";
+export function pagamentosNoMes(mes, diaSemana) {
+  const [a, m] = mes.split("-").map(Number);
+  let n = 0;
+  for (let d = 1, fim = new Date(a, m, 0).getDate(); d <= fim; d++) if (new Date(a, m - 1, d).getDay() === Number(diaSemana)) n++;
+  return n;
+}
+// Renda do mês: valor informado no mês; senão renda mensal, ou renda semanal × dias de pagamento do mês (4 ou 5)
+export function rendaDoMes(estado, mes) {
+  if (estado.rendaMes?.[mes] != null) return Number(estado.rendaMes[mes]) || 0;
+  const r = Number(estado.perfil.renda) || 0;
+  return ehSemanal(estado) ? r * pagamentosNoMes(mes, estado.perfil.diaPagamento ?? 5) : r;
+}
+export const rendaSemanal = (estado) => (ehSemanal(estado) ? Number(estado.perfil.renda) || 0 : (Number(estado.perfil.renda) || 0) / SEMANAS_POR_MES);
+// Custo de vida mensal: soma das contas (semanais × 52/12) ou o valor informado direto
+export function custoMensal(estado) {
+  const contas = estado.contas || [];
+  if (!contas.length) return Number(estado.perfil.custoVida) || 0;
+  return contas.reduce((t, c) => t + (Number(c.valor) || 0) * (c.frequencia === "semanal" ? SEMANAS_POR_MES : 1), 0);
+}
+export const custoSemanal = (estado) => custoMensal(estado) / SEMANAS_POR_MES;
+export const sobraSemanal = (estado) => rendaSemanal(estado) - custoSemanal(estado);
 
 // Dinheiro novo guardado no mês (aportes − resgates). Rendimento e valorização não contam: é esforço seu.
 export function aporteLiquidoMes(estado, mes) {
@@ -120,6 +144,32 @@ export function chefeDoMes(estado, mes) {
   const hpMax = Math.round(rendaDoMes(estado, mes) * (estado.perfil.metaPct || 0) / 100);
   const dano = Math.max(0, aporteLiquidoMes(estado, mes));
   return { ...base, mes, hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax, critico: hpMax > 0 && dano >= hpMax * 1.5 };
+}
+
+// ---------- Chefinho da semana (para quem recebe por semana) ----------
+export const CHEFINHOS = [
+  { nome: "Capanga do Lanche", emoji: "🍔" }, { nome: "Mini-Gastão", emoji: "👺" }, { nome: "Cafezinho Diário", emoji: "☕" },
+  { nome: "Fantasma do App", emoji: "📱" }, { nome: "Goblin do Frete", emoji: "📦" }, { nome: "Rato da Máquina", emoji: "🐀" },
+  { nome: "Duende do Uber", emoji: "🚕" }, { nome: "Diabinho do Pub", emoji: "🍺" }
+];
+const somarDias = (dataISO, n) => { const d = new Date(dataISO + "T12:00:00"); d.setDate(d.getDate() + n); return hojeISO(d); };
+export function chefinhoDaSemana(estado, dataISO) {
+  const ini = inicioSemana(dataISO), fim = somarDias(ini, 6);
+  const sem = semanaISO(ini);
+  const base = CHEFINHOS[Number(sem.slice(-2)) % CHEFINHOS.length];
+  const hpMax = Math.round(rendaSemanal(estado) * (estado.perfil.metaPct || 0) / 100);
+  let dano = 0;
+  for (const m of estado.movs) if (m.data >= ini && m.data <= fim) dano += m.tipo === "aporte" ? m.valor : m.tipo === "resgate" ? -m.valor : 0;
+  dano = Math.max(0, dano);
+  return { ...base, semana: sem, ini, fim, hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax };
+}
+export function historicoChefinhos(estado, hoje = hojeISO()) {
+  if (!ehSemanal(estado)) return [];
+  const out = [], atual = inicioSemana(hoje);
+  for (let d = inicioSemana((estado.perfil.inicio || mesDe(hoje)) + "-01"); d <= atual; d = somarDias(d, 7)) {
+    out.push({ ...chefinhoDaSemana(estado, d), emAndamento: d === atual });
+  }
+  return out;
 }
 
 // Histórico de chefes e sequência (streak) de meses vencidos
@@ -177,7 +227,7 @@ export function progressoMissao(estado, missao, hoje = hojeISO()) {
     case "quarto_meta": {
       const alvo = rendaDoMes(estado, mesDe(hoje)) * (estado.perfil.metaPct || 0) / 100 / 4;
       const tot = aportes.reduce((a, m) => a + m.valor, 0);
-      return { feito: alvo > 0 && tot >= alvo, texto: `${brl(tot)} de ${brl(alvo)}` };
+      return { feito: alvo > 0 && tot >= alvo, texto: `${dinheiro(tot)} de ${dinheiro(alvo)}` };
     }
     case "pilar_fraco": {
       const s = saldosNoDia(estado, ini);
@@ -195,26 +245,27 @@ function saldosNoDia(estado, dataISO) { // saldos antes do dia (para a missão n
 // ---------- Insígnias ----------
 export const INSIGNIAS = [
   { id: "primeiro_aporte", icone: "🥚", nome: "Chocadeira", desc: "Faça seu primeiro aporte e choque um ovo", xp: 200 },
-  { id: "mil", icone: "🪙", nome: "Primeiro Milhar", desc: "Patrimônio de R$ 1.000", xp: 300 },
+  { id: "mil", icone: "🪙", nome: "Primeiro Milhar", desc: "Patrimônio de 1.000", xp: 300 },
   { id: "reserva3", icone: "🛡️", nome: "Escudo de Bronze", desc: "Reserva cobre 3 meses do custo de vida", xp: 500 },
   { id: "primeira_evolucao", icone: "✨", nome: "Metamorfose", desc: "Evolua uma criatura pela primeira vez", xp: 400 },
   { id: "chefe", icone: "⚔️", nome: "Caçador de Chefes", desc: "Derrote um chefe do mês", xp: 300 },
   { id: "critico", icone: "💥", nome: "Golpe Crítico", desc: "Guarde 150% da meta em um mês", xp: 500 },
   { id: "time_completo", icone: "🎒", nome: "Time Completo", desc: "Todas as 6 criaturas do time chocadas", xp: 600 },
   { id: "reserva6", icone: "🏰", nome: "Escudo de Ouro", desc: "Reserva cobre 6 meses do custo de vida", xp: 800 },
-  { id: "dez_mil", icone: "💎", nome: "Cinco Dígitos", desc: "Patrimônio de R$ 10.000", xp: 800 },
+  { id: "dez_mil", icone: "💎", nome: "Cinco Dígitos", desc: "Patrimônio de 10.000", xp: 800 },
   { id: "sequencia3", icone: "🔥", nome: "Em Chamas", desc: "3 chefes seguidos derrotados", xp: 700 },
+  { id: "semanas4", icone: "📅", nome: "Ritmo Semanal", desc: "Derrote 4 chefinhos da semana seguidos", xp: 500 },
   { id: "taxa30", icone: "🚀", nome: "Foguete", desc: "Taxa de poupança de 30% ou mais em um mês", xp: 600 },
   { id: "renda_passiva", icone: "🍯", nome: "Mel Passivo", desc: "Rendimentos de um mês pagam 10% do custo de vida", xp: 800 },
   { id: "sequencia6", icone: "🌋", nome: "Vulcão", desc: "6 chefes seguidos derrotados", xp: 1200 },
   { id: "forma_final", icone: "👑", nome: "Forma Final", desc: "Uma criatura chega ao último estágio", xp: 1000 },
-  { id: "cem_mil", icone: "🏆", nome: "Seis Dígitos", desc: "Patrimônio de R$ 100.000", xp: 2000 }
+  { id: "cem_mil", icone: "🏆", nome: "Seis Dígitos", desc: "Patrimônio de 100.000", xp: 2000 }
 ];
 export function insigniasConquistadas(estado, hoje = hojeISO()) {
   const s = saldos(estado), pat = Object.values(s).reduce((a, b) => a + b, 0);
   const hist = historicoChefes(estado, hoje);
   const niveis = estado.time.map((id) => nivelPorSaldo(s[id]));
-  const custo = estado.perfil.custoVida || 0;
+  const custo = custoMensal(estado);
   let maiorSeq = 0, seq = 0;
   for (const h of hist) { seq = h.derrotado ? seq + 1 : (h.emAndamento ? seq : 0); maiorSeq = Math.max(maiorSeq, seq); }
   const rendMes = {};
@@ -233,6 +284,7 @@ export function insigniasConquistadas(estado, hoje = hojeISO()) {
     cem_mil: pat >= 100000,
     sequencia3: maiorSeq >= 3,
     sequencia6: maiorSeq >= 6,
+    semanas4: (() => { let q = 0, mx = 0; for (const c of historicoChefinhos(estado, hoje)) { q = c.derrotado ? q + 1 : (c.emAndamento ? q : 0); mx = Math.max(mx, q); } return mx >= 4; })(),
     taxa30: hist.some((h) => rendaDoMes(estado, h.mes) > 0 && aporteLiquidoMes(estado, h.mes) / rendaDoMes(estado, h.mes) >= 0.3),
     renda_passiva: custo > 0 && Object.values(rendMes).some((v) => v >= custo * 0.1)
   };
@@ -240,7 +292,7 @@ export function insigniasConquistadas(estado, hoje = hojeISO()) {
 }
 
 // ---------- XP e nível do treinador ----------
-// Aporte: 1 XP a cada R$ 10 × multiplicador da sequência · Rendimento: 1 XP a cada R$ 20
+// Aporte: 1 XP a cada 10 × multiplicador da sequência · Rendimento: 1 XP a cada 20
 // Chefe vencido: 300 XP (+200 se crítico) · Missões e insígnias: XP próprio
 export function xpTotal(estado, hoje = hojeISO()) {
   const hist = historicoChefes(estado, hoje);
@@ -254,6 +306,7 @@ export function xpTotal(estado, hoje = hojeISO()) {
     if (m.tipo === "rendimento") xp += m.valor / 20;
   }
   for (const h of hist) if (h.derrotado) xp += 300 + (h.critico ? 200 : 0);
+  for (const c of historicoChefinhos(estado, hoje)) if (c.derrotado) xp += 80;
   for (const [sem, ids] of Object.entries(estado.missoes || {})) {
     for (const id of ids) xp += MISSOES.find((m) => m.id === id)?.xp || 0;
   }
@@ -305,17 +358,25 @@ export function projecaoEvolucao(estado, pilar, hoje = hojeISO()) {
 // ---------- Dicas do Professor (regras simples, não é recomendação de investimento) ----------
 export function dicasProfessor(estado, hoje = hojeISO()) {
   const s = saldos(estado), p = estado.perfil, dicas = [];
-  const custo = p.custoVida || 0;
-  if (!p.renda) dicas.push("Configure sua renda mensal em ⚙️ para eu calcular o chefe do mês.");
+  const custo = custoMensal(estado);
+  if (!p.renda) dicas.push("Configure sua renda em ⚙️ para eu calcular os chefes.");
   if (custo > 0 && s.reserva < custo * 6 && estado.time.includes("reserva")) {
     const meses = (s.reserva / custo).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
-    dicas.push(`Seu ${nomeAtual("reserva", s.reserva)} cobre ${meses} meses. Antes de arriscar, leve a reserva a 6 meses (${brl(custo * 6)}).`);
+    dicas.push(`Seu ${nomeAtual("reserva", s.reserva)} cobre ${meses} meses. Antes de arriscar, leve a reserva a 6 meses (${dinheiro(custo * 6)}).`);
+  }
+  if (ehSemanal(estado) && p.renda) {
+    const cs = chefinhoDaSemana(estado, hoje);
+    const sobra = sobraSemanal(estado);
+    if ((estado.contas || []).length) dicas.push(sobra > 0
+      ? `Depois das contas, sobram ${dinheiro(sobra)} por semana. Sua meta semanal é ${dinheiro(cs.hpMax)}${cs.hpMax > sobra ? " (acima da sobra: reveja a meta ou as contas)" : ""}.`
+      : `Suas contas (${dinheiro(custoSemanal(estado))}/semana) passam da sua renda semanal. Dá para cortar alguma?`);
+    if (cs.hpMax > 0 && !cs.derrotado) dicas.push(`Chefinho da semana: guarde mais ${dinheiro(cs.hp)} até domingo para derrotar ${cs.nome}.`);
   }
   const ch = chefeDoMes(estado, mesDe(hoje));
   if (ch.hpMax > 0 && !ch.derrotado) {
     const [a, m] = mesDe(hoje).split("-").map(Number);
     const diasRest = new Date(a, m, 0).getDate() - Number(hoje.slice(8));
-    dicas.push(`Faltam ${brl(ch.hp)} para derrotar ${ch.nome} — ${diasRest} dia(s) até o fim do mês.`);
+    dicas.push(`Faltam ${dinheiro(ch.hp)} para derrotar ${ch.nome} — ${diasRest} dia(s) até o fim do mês.`);
   }
   const famintas = estado.time.filter((id) => { const e = energia(estado, id, hoje); return e && e.pct < 50; });
   if (famintas.length) dicas.push(`${famintas.map((id) => nomeAtual(id, s[id])).join(", ")} está(ão) com fome: sem aporte há mais de 2 meses.`);
@@ -331,4 +392,23 @@ export function nomeAtual(id, saldo) {
   return est < 0 ? `Ovo de ${e.nomes[0]}` : e.nomes[est];
 }
 
-export const brl = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 });
+// ---------- Moeda ----------
+export const MOEDAS = { GBP: "£ Libra", BRL: "R$ Real", EUR: "€ Euro", USD: "US$ Dólar" };
+let moedaAtual = "GBP";
+export function definirMoeda(m) { if (MOEDAS[m]) moedaAtual = m; }
+export const simboloMoeda = () => ({ GBP: "£", BRL: "R$", EUR: "€", USD: "US$" }[moedaAtual]);
+export const dinheiro = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: moedaAtual, maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 });
+// Aceita "1.234,56" (BR), "1,234.56" (UK), "12,50", "12.50", "1,200", "£ 30"
+export function lerNumero(v) {
+  if (typeof v === "number") return v;
+  let t = String(v || "").trim().replace(/[^\d.,-]/g, "");
+  if (t.includes(",") && t.includes(".")) {
+    const dec = t[Math.max(t.lastIndexOf(","), t.lastIndexOf("."))];
+    t = t.split(dec === "," ? "." : ",").join("").replace(",", ".");
+  } else if (t.includes(",")) {
+    t = /^-?\d{1,3}(,\d{3})+$/.test(t) ? t.replace(/,/g, "") : t.replace(",", ".");
+  } else if ((t.match(/\./g) || []).length > 1) {
+    t = t.replace(/\./g, "");
+  }
+  return Number(t) || 0;
+}

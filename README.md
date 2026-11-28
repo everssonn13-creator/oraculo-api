@@ -27,7 +27,10 @@ Jogo para criar o hábito de guardar e investir. Cada pilar dos seus investiment
 - **Ovo → nascimento**: o primeiro aporte num pilar choca o ovo.
 - **Nível** = saldo do pilar (nível L exige R$ 10 × L²: R$ 1 mil = nv 10, R$ 10 mil = nv 31, R$ 100 mil = nv 100). Evolui no nv 16 e no nv 36.
 - **Energia**: sem aporte há mais de 30 dias a criatura fica com fome; resgates tiram nível.
-- **Chefe do mês**: HP = renda × meta de poupança (%). Cada real aportado é dano. Vencer dá XP e aumenta a **sequência**, que multiplica o XP dos aportes (até ×2). Guardar 150% da meta é golpe crítico.
+- **Moeda** configurável (£, R$, €, US$) e renda **semanal ou mensal**. Na semanal, a renda do mês = renda × dias de pagamento do mês (4 ou 5).
+- **Contas fixas** semanais e mensais formam o custo de vida (reserva de emergência) e mostram quanto sobra por semana.
+- **Chefinho da semana** (renda semanal): HP = renda da semana × meta; vencer dá 80 XP.
+- **Chefe do mês**: HP = renda do mês × meta de poupança (%). Cada real aportado é dano. Vencer dá XP e aumenta a **sequência**, que multiplica o XP dos aportes (até ×2). Guardar 150% da meta é golpe crítico.
 - **Missões semanais** (3 por semana, algumas verificadas automaticamente), **15 insígnias**, **nível e título de treinador**, dicas da Professora Coruja e projeção de quando cada criatura evolui no ritmo atual.
 - Regras do jogo em `public/jornada/regras.js` (testadas em `test/jornada.test.js`).
 

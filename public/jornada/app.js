@@ -1,6 +1,6 @@
 import * as R from "./regras.js";
 
-const { ESPECIES, brl } = R;
+const { ESPECIES, dinheiro, lerNumero } = R;
 const CHAVE = "upagrana:v1";
 const CHAVE_SENHA = "upagrana:senha";
 const $ = (s, el = document) => el.querySelector(s);
@@ -11,11 +11,6 @@ const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "o
 const nomeMes = (m) => `${MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`;
 const dataBR = (d) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
 const pct = (v) => `${Math.round(v * 100)}%`;
-const lerNumero = (v) => {
-  if (typeof v === "number") return v;
-  const t = String(v || "").trim().replace(/[R$\s]/g, "");
-  return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t) || 0;
-};
 
 
 // Diálogo próprio (confirm/prompt do navegador ficam bloqueados em alguns lugares, como apps embutidos)
@@ -136,7 +131,7 @@ function snapshot() {
   const s = R.saldos(estado);
   const xp = R.xpTotal(estado);
   const niveis = Object.fromEntries(Object.keys(ESPECIES).map((id) => [id, R.nivelPorSaldo(s[id])]));
-  return { niveis, xp, nivelT: R.nivelTreinador(xp), chefe: R.chefeDoMes(estado, R.mesDe(hoje())).derrotado };
+  return { niveis, xp, nivelT: R.nivelTreinador(xp), chefe: R.chefeDoMes(estado, R.mesDe(hoje())).derrotado, chefinho: R.chefinhoDaSemana(estado, hoje()).derrotado };
 }
 function compararEventos(antes) {
   const depois = snapshot();
@@ -149,6 +144,10 @@ function compararEventos(antes) {
     else if (ed > ea) fila.push({ tipo: "evoluiu", id, de: ea, para: ed });
     else if (d > a) toast(ESPECIES[id].formas[Math.max(0, ed)], `${R.nomeAtual(id, R.saldoParaNivel(d))} subiu para o nível ${d}!`);
     else toast("💢", `${R.nomeAtual(id, R.saldoParaNivel(Math.max(d, 1)))} caiu para o nível ${d}.`);
+  }
+  if (!antes.chefinho && depois.chefinho && R.ehSemanal(estado)) {
+    const c = R.chefinhoDaSemana(estado, hoje());
+    toast(c.emoji, `${c.nome} (chefinho da semana) derrotado! +80 XP`);
   }
   if (!antes.chefe && depois.chefe) {
     const c = R.chefeDoMes(estado, R.mesDe(hoje()));
@@ -237,6 +236,7 @@ function toast(icone, texto) {
 
 // ================= Render =================
 function render() {
+  R.definirMoeda(estado.perfil.moeda);
   renderInicio();
   renderTime();
   renderConquistas();
@@ -272,11 +272,27 @@ function renderInicio() {
       <div class="legenda"><span>${xp} XP</span><span>faltam ${xpB - xp} p/ nv ${nv + 1}</span></div>
     </div>
     <div class="stats">
-      <div class="stat"><small>Patrimônio</small><b>${brl(pat)}</b></div>
+      <div class="stat"><small>Patrimônio</small><b>${dinheiro(pat)}</b></div>
       <div class="stat"><small>Sequência</small><b>🔥 ${seq} ${seq === 1 ? "mês" : "meses"}</b></div>
       <div class="stat"><small>Multiplicador</small><b>×${mult.toFixed(1)} XP</b></div>
     </div>
     <div class="legenda" style="grid-column:1/-1;margin:0"><span>🏅 ${insig}/${R.INSIGNIAS.length} insígnias</span><span>Taxa de poupança em ${nomeMes(mes)}: <b>${pct(R.taxaPoupanca(estado, mes))}</b> (meta ${p.metaPct}%)</span></div>`;
+
+  const cs = R.chefinhoDaSemana(estado, hoje());
+  const cardS = $("#card-chefinho");
+  cardS.hidden = !(R.ehSemanal(estado) && cs.hpMax > 0);
+  if (!cardS.hidden) {
+    const hpS = (cs.hp / cs.hpMax) * 100;
+    cardS.innerHTML = `<div class="arena">
+      <div>
+        <div class="rotulo">CHEFINHO DA SEMANA · ATÉ ${dataBR(cs.fim).slice(0, 5)}</div>
+        <div class="chefe-nome" style="font-size:16px">${esc(cs.nome)}</div>
+        <div class="barra hp ${hpS < 25 ? "baixo" : hpS < 55 ? "medio" : ""}" style="margin-top:8px"><i style="width:${hpS}%"></i></div>
+        <div class="legenda"><span>HP ${dinheiro(cs.hp)} / ${dinheiro(cs.hpMax)}</span><span>${cs.derrotado ? "🏆 derrotado · +80 XP" : "dano: " + dinheiro(cs.dano)}</span></div>
+      </div>
+      <div class="chefe-emoji ${cs.derrotado ? "derrotado" : ""}" style="font-size:44px">${cs.emoji}</div>
+    </div>`;
+  }
 
   const c = R.chefeDoMes(estado, mes);
   const hpPct = c.hpMax > 0 ? (c.hp / c.hpMax) * 100 : 100;
@@ -290,13 +306,13 @@ function renderInicio() {
           <div class="chefe-nome">${esc(c.nome)}</div>
           <div class="fala">“${esc(c.fala)}”</div>
           <div class="barra hp ${hpPct < 25 ? "baixo" : hpPct < 55 ? "medio" : ""}"><i style="width:${hpPct}%"></i></div>
-          <div class="legenda"><span>HP ${brl(c.hp)} / ${brl(c.hpMax)}</span><span>dano: ${brl(c.dano)}</span></div>
+          <div class="legenda"><span>HP ${dinheiro(c.hp)} / ${dinheiro(c.hpMax)}</span><span>dano: ${dinheiro(c.dano)}</span></div>
         </div>
         <div class="chefe-emoji ${c.derrotado ? "derrotado" : ""}">${c.emoji}</div>
       </div>
       ${c.derrotado
-        ? `<div class="vitoria">🏆 Derrotado! ${c.critico ? "Golpe crítico (150% da meta)!" : `Chegue a ${brl(c.hpMax * 1.5)} para um golpe crítico.`}</div>`
-        : `<div class="alerta">Cada real aportado é dano. A meta é ${p.metaPct}% da renda (${brl(R.rendaDoMes(estado, mes))}).</div>`}`;
+        ? `<div class="vitoria">🏆 Derrotado! ${c.critico ? "Golpe crítico (150% da meta)!" : `Chegue a ${dinheiro(c.hpMax * 1.5)} para um golpe crítico.`}</div>`
+        : `<div class="alerta">Cada ${R.simboloMoeda()} aportado é dano. A meta é ${p.metaPct}% da renda (${dinheiro(R.rendaDoMes(estado, mes))}).</div>`}`;
 
   $("#card-professor").innerHTML = `<div class="avatar">🦉</div><div class="balao"><div class="rotulo" style="margin-bottom:6px">PROFESSORA CORUJA DIZ</div>${R.dicasProfessor(estado).map((d) => `<p>${esc(d)}</p>`).join("")}</div>`;
 
@@ -316,12 +332,12 @@ function renderInicio() {
 function renderTime() {
   const s = R.saldos(estado);
   const pat = R.patrimonio(estado);
-  const custo = estado.perfil.custoVida || 0;
+  const custo = R.custoMensal(estado);
   const rendUlt = estado.movs.filter((m) => m.tipo === "rendimento" && m.data >= R.somarMes(R.mesDe(hoje()), -11) + "-01").reduce((a, m) => a + m.valor, 0) / 12;
   $("#resumo-time").innerHTML = `
-    <div class="stat"><small>Patrimônio</small><b>${brl(pat)}</b></div>
+    <div class="stat"><small>Patrimônio</small><b>${dinheiro(pat)}</b></div>
     <div class="stat"><small>Reserva cobre</small><b>${custo ? (s.reserva / custo).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " meses" : "—"}</b></div>
-    <div class="stat"><small>Renda passiva/mês</small><b>${brl(rendUlt)}</b></div>`;
+    <div class="stat"><small>Renda passiva/mês</small><b>${dinheiro(rendUlt)}</b></div>`;
   $("#grade-time").innerHTML = estado.time.map((id) => {
     const e = ESPECIES[id], saldo = s[id] || 0, n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
     if (est < 0) return `<button class="criatura ovo-card" style="--cor:${e.cor}" data-criatura="${id}">
@@ -335,7 +351,7 @@ function renderTime() {
       <div class="sprite">${spriteHTML(id, saldo)}</div>
       <div class="cab"><h4>${esc(e.nomes[est])}</h4><span class="nv">NV ${n}</span></div>
       <span class="tipo">${esc(e.tipo)}</span>
-      <div class="saldo">${brl(saldo)}</div>
+      <div class="saldo">${dinheiro(saldo)}</div>
       <div class="barra"><i style="width:${prog}%"></i></div>
       <div class="legenda"><span>${pat > 0 ? pct(saldo / pat) : "0%"} do total</span><span>${en ? (en.pct < 50 ? "😫 com fome" : en.pct < 100 ? "😐 " + en.pct + "%" : "😄 cheio") : ""}</span></div>
     </button>`;
@@ -351,9 +367,16 @@ function renderConquistas() {
   const hist = R.historicoChefes(estado).reverse();
   $("#lista-chefes").innerHTML = hist.map((h) => `<div class="linha">
     <div class="ico">${h.emoji}</div>
-    <div><b>${esc(h.nome)}</b><small>${nomeMes(h.mes)} · ${brl(h.dano)} de ${brl(h.hpMax)}</small></div>
+    <div><b>${esc(h.nome)}</b><small>${nomeMes(h.mes)} · ${dinheiro(h.dano)} de ${dinheiro(h.hpMax)}</small></div>
     <span class="selo ${h.derrotado ? "ok" : h.emAndamento ? "and" : "no"}">${h.derrotado ? (h.critico ? "CRÍTICO" : "VENCEU") : h.emAndamento ? "EM LUTA" : "FUGIU"}</span>
   </div>`).join("") || `<div class="vazio">Nenhuma batalha ainda.</div>`;
+  const semanas = R.historicoChefinhos(estado).reverse().slice(0, 8);
+  $("#lista-chefinhos").innerHTML = semanas.map((h) => `<div class="linha">
+    <div class="ico">${h.emoji}</div>
+    <div><b>${esc(h.nome)}</b><small>semana de ${dataBR(h.ini).slice(0, 5)} · ${dinheiro(h.dano)} de ${dinheiro(h.hpMax)}</small></div>
+    <span class="selo ${h.derrotado ? "ok" : h.emAndamento ? "and" : "no"}">${h.derrotado ? "VENCEU" : h.emAndamento ? "EM LUTA" : "FUGIU"}</span>
+  </div>`).join("");
+  $("#titulo-chefinhos").hidden = !semanas.length;
 }
 
 function renderDiario() {
@@ -361,7 +384,7 @@ function renderDiario() {
   const rend = (mes) => estado.movs.filter((m) => m.tipo === "rendimento" && R.mesDe(m.data) === mes).reduce((a, m) => a + m.valor, 0);
   $("#tabela-meses").innerHTML = `<table><thead><tr><th>Mês</th><th>Renda</th><th>Guardado</th><th>Taxa</th><th>Rendimentos</th></tr></thead><tbody>${hist.map((h) => {
     const r = R.rendaDoMes(estado, h.mes), g = R.aporteLiquidoMes(estado, h.mes);
-    return `<tr><td>${nomeMes(h.mes)}</td><td><button class="del" style="margin:0;color:inherit;font-weight:800;font-size:13px" data-renda-mes="${h.mes}" title="Editar renda do mês">${brl(r)} ✎</button></td><td class="${g >= 0 ? "pos" : "neg"}">${brl(g)}</td><td>${r ? pct(g / r) : "—"}</td><td>${brl(rend(h.mes))}</td></tr>`;
+    return `<tr><td>${nomeMes(h.mes)}</td><td><button class="del" style="margin:0;color:inherit;font-weight:800;font-size:13px" data-renda-mes="${h.mes}" title="Editar renda do mês">${dinheiro(r)} ✎</button></td><td class="${g >= 0 ? "pos" : "neg"}">${dinheiro(g)}</td><td>${r ? pct(g / r) : "—"}</td><td>${dinheiro(rend(h.mes))}</td></tr>`;
   }).join("")}</tbody></table>`;
 
   const rotulo = { aporte: ["⬆️", "Aporte", "pos", "+"], resgate: ["⬇️", "Resgate", "neg", "−"], rendimento: ["🍯", "Rendimento", "pos", "+"], ajuste: ["🔄", "Atualização de saldo", "", ""] };
@@ -369,7 +392,7 @@ function renderDiario() {
   $("#lista-movs").innerHTML = movs.slice(0, 300).map((m) => {
     const [ic, nome, cls, sinal] = rotulo[m.tipo];
     const e = ESPECIES[m.pilar];
-    const v = m.tipo === "ajuste" ? (m.valor >= 0 ? "+" : "−") + brl(Math.abs(m.valor)) : sinal + brl(m.valor);
+    const v = m.tipo === "ajuste" ? (m.valor >= 0 ? "+" : "−") + dinheiro(Math.abs(m.valor)) : sinal + dinheiro(m.valor);
     return `<div class="linha"><div class="ico">${ic}</div>
       <div><b>${nome} · ${esc(e?.pilar || m.pilar)}</b><small>${dataBR(m.data)}${m.nota ? " · " + esc(m.nota) : ""}</small></div>
       <div class="valor ${m.tipo === "ajuste" ? (m.valor >= 0 ? "pos" : "neg") : cls}">${v}<button class="del" data-del="${m.id}" aria-label="Apagar">🗑</button></div></div>`;
@@ -378,11 +401,13 @@ function renderDiario() {
 
 // ================= Modais =================
 function abrirModal(html, aoMontar) {
-  $("#modal-conteudo").innerHTML = html;
+  const velho = $("#modal-conteudo"), novo = velho.cloneNode(false); // elemento novo: sem eventos da janela anterior
+  velho.replaceWith(novo);
+  novo.innerHTML = html;
   $("#modal").hidden = false;
   aoMontar?.($("#modal-conteudo"));
 }
-function fecharModal() { $("#modal").hidden = true; }
+function fecharModal() { $("#modal").hidden = true; R.definirMoeda(estado.perfil.moeda); }
 
 function modalMov(tipoInicial = "aporte", pilarInicial = null) {
   let tipo = tipoInicial;
@@ -396,7 +421,7 @@ function modalMov(tipoInicial = "aporte", pilarInicial = null) {
       return `<button data-pilar="${id}" style="--cor:${e.cor}"><span>${est < 0 ? "🥚" : e.formas[est]}</span>${esc(e.pilar)}</button>`;
     }).join("")}</div>
     <div class="duas">
-      <label class="campo"><span id="rot-valor">Valor (R$)</span><input id="f-valor" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+      <label class="campo"><span id="rot-valor">Valor (${R.simboloMoeda()})</span><input id="f-valor" inputmode="decimal" placeholder="0" autocomplete="off"></label>
       <label class="campo"><span>Data</span><input id="f-data" type="date" value="${hoje()}"></label>
     </div>
     <label class="campo"><span>Observação (opcional)</span><input id="f-nota" maxlength="80" placeholder="ex.: Tesouro Selic, ITSA4, MXRF11..."></label>
@@ -406,7 +431,7 @@ function modalMov(tipoInicial = "aporte", pilarInicial = null) {
       el.querySelectorAll("[data-tipo]").forEach((b) => b.classList.toggle("on", b.dataset.tipo === tipo));
       el.querySelectorAll("[data-pilar]").forEach((b) => b.classList.toggle("on", b.dataset.pilar === pilar));
       const s = R.saldos(estado)[pilar] || 0;
-      $("#rot-valor", el).textContent = tipo === "ajuste" ? `Saldo atual real (hoje: ${brl(s)})` : "Valor (R$)";
+      $("#rot-valor", el).textContent = tipo === "ajuste" ? `Saldo atual real (hoje: ${dinheiro(s)})` : `Valor (${R.simboloMoeda()})`;
       const v = lerNumero($("#f-valor", el).value);
       const novo = tipo === "ajuste" ? v : tipo === "resgate" ? Math.max(0, s - v) : s + v;
       const n0 = R.nivelPorSaldo(s), n1 = R.nivelPorSaldo(novo);
@@ -421,7 +446,7 @@ function modalMov(tipoInicial = "aporte", pilarInicial = null) {
         if (tipo === "resgate") msg += " · resgates curam o chefe do mês";
       } else {
         const pr = R.projecaoEvolucao(estado, pilar);
-        if (pr) msg += ` · faltam ${brl(pr.falta)} para a próxima evolução (NV ${pr.alvoNivel})`;
+        if (pr) msg += ` · faltam ${dinheiro(pr.falta)} para a próxima evolução (NV ${pr.alvoNivel})`;
       }
       $("#previa", el).textContent = msg;
     };
@@ -438,7 +463,7 @@ function modalMov(tipoInicial = "aporte", pilarInicial = null) {
       if (!(v > 0) && tipo !== "ajuste") return toast("⚠️", "Informe um valor maior que zero.");
       if (tipo === "ajuste" && !(v >= 0)) return toast("⚠️", "Informe o saldo real.");
       const s = R.saldos(estado)[pilar] || 0;
-      if (tipo === "resgate" && v > s + 0.001) return toast("⚠️", `Esse pilar só tem ${brl(s)}.`);
+      if (tipo === "resgate" && v > s + 0.001) return toast("⚠️", `Esse pilar só tem ${dinheiro(s)}.`);
       const antes = snapshot();
       const valor = tipo === "ajuste" ? Math.round((v - s) * 100) / 100 : v;
       if (tipo === "ajuste" && valor === 0) return toast("🔄", "Saldo já está igual.");
@@ -464,12 +489,12 @@ function modalCriatura(id) {
     </div>
     <p class="muted" style="text-align:center;margin:0">${esc(e.dica)}</p>
     <div class="info-lista">
-      <div><span>Nível</span><b>${n} ${n < R.NIVEL_MAX ? `(próximo em ${brl(R.saldoParaNivel(proxNv) - s)})` : "MÁX"}</b></div>
-      <div><span>Saldo</span><b>${brl(s)}</b></div>
-      <div><span>Total aportado</span><b>${brl(aportado)}</b></div>
-      <div><span>Rendimentos recebidos</span><b>${brl(rend)}</b></div>
-      <div><span>Ritmo (média 3 meses)</span><b>${brl(ritmo)}/mês</b></div>
-      <div><span>Próxima evolução</span><b>${pr ? `NV ${pr.alvoNivel} · ${pr.meses ? `~${pr.meses} ${pr.meses === 1 ? "mês" : "meses"} no ritmo atual` : `faltam ${brl(pr.falta)}`}` : "Forma final 👑"}</b></div>
+      <div><span>Nível</span><b>${n} ${n < R.NIVEL_MAX ? `(próximo em ${dinheiro(R.saldoParaNivel(proxNv) - s)})` : "MÁX"}</b></div>
+      <div><span>Saldo</span><b>${dinheiro(s)}</b></div>
+      <div><span>Total aportado</span><b>${dinheiro(aportado)}</b></div>
+      <div><span>Rendimentos recebidos</span><b>${dinheiro(rend)}</b></div>
+      <div><span>Ritmo (média 3 meses)</span><b>${dinheiro(ritmo)}/mês</b></div>
+      <div><span>Próxima evolução</span><b>${pr ? `NV ${pr.alvoNivel} · ${pr.meses ? `~${pr.meses} ${pr.meses === 1 ? "mês" : "meses"} no ritmo atual` : `faltam ${dinheiro(pr.falta)}`}` : "Forma final 👑"}</b></div>
       <div><span>Energia</span><b>${en ? `${en.pct}% · último aporte há ${en.dias} dia(s)` : "—"}</b></div>
     </div>
     <div class="acoes-grade">
@@ -513,14 +538,23 @@ function modalTime() {
 function modalConfig(primeiraVez = false) {
   const p = estado.perfil, mes = R.mesDe(hoje());
   abrirModal(`<h3>${primeiraVez ? "Bem-vindo, treinador! 🧢" : "Configurações"}</h3>
-    ${primeiraVez ? `<p class="muted" style="margin-top:-6px">Seu time começa com 6 ovos, um para cada pilar de investimento. Cada real guardado faz eles chocarem, subirem de nível e evoluírem. Todo mês aparece um chefe: derrote-o guardando a sua meta.</p>` : ""}
+    ${primeiraVez ? `<p class="muted" style="margin-top:-6px">Seu time começa com 6 ovos, um para cada pilar de investimento. Cada valor guardado faz eles chocarem, subirem de nível e evoluírem. Toda semana aparece um chefinho e todo mês um chefe: derrote-os guardando a sua meta.</p>` : ""}
     <label class="campo"><span>Seu nome de treinador</span><input id="c-nome" value="${esc(p.nome)}" maxlength="30" placeholder="Ash... digo, você"></label>
     <div class="duas">
-      <label class="campo"><span>Renda mensal líquida (R$)</span><input id="c-renda" inputmode="decimal" value="${p.renda || ""}" placeholder="5000"></label>
-      <label class="campo"><span>Meta de poupança (%)</span><input id="c-meta" inputmode="numeric" value="${p.metaPct}" placeholder="20"><small>HP do chefe = renda × meta</small></label>
+      <label class="campo"><span>Moeda</span><select id="c-moeda">${Object.entries(R.MOEDAS).map(([k, v]) => `<option value="${k}" ${(p.moeda || "GBP") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
+      <label class="campo"><span>Você recebe</span><select id="c-freq"><option value="semanal" ${R.ehSemanal(estado) ? "selected" : ""}>Por semana</option><option value="mensal" ${R.ehSemanal(estado) ? "" : "selected"}>Por mês</option></select></label>
     </div>
-    <label class="campo"><span>Custo de vida mensal (R$)</span><input id="c-custo" inputmode="decimal" value="${p.custoVida || ""}" placeholder="3500"><small>Usado para medir a reserva de emergência (meta: 6 meses)</small></label>
-    ${primeiraVez ? "" : `<label class="campo"><span>Renda recebida em ${nomeMes(mes)} (se foi diferente)</span><input id="c-renda-mes" inputmode="decimal" value="${estado.rendaMes[mes] ?? ""}" placeholder="${p.renda || ""}"><small>13º, bônus, férias... aumenta o HP do chefe deste mês</small></label>
+    <div class="duas">
+      <label class="campo"><span id="rot-renda">Renda líquida</span><input id="c-renda" inputmode="decimal" value="${p.renda || ""}" placeholder="0"></label>
+      <label class="campo" id="campo-dia"><span>Dia do pagamento</span><select id="c-dia">${R.DIAS_SEMANA.map((d, i) => `<option value="${i}" ${Number(p.diaPagamento ?? 5) === i ? "selected" : ""}>${d}</option>`).join("")}</select></label>
+    </div>
+    <label class="campo"><span>Meta de poupança (% da renda)</span><input id="c-meta" inputmode="numeric" value="${p.metaPct}" placeholder="20"><small id="dica-meta"></small></label>
+    <div class="campo"><span>Suas contas fixas</span>
+      <div id="contas" class="contas"></div>
+      <button class="botao sec mini" id="add-conta" type="button">＋ Adicionar conta</button>
+      <small id="resumo-contas"></small>
+    </div>
+    ${primeiraVez ? "" : `<label class="campo"><span>Renda recebida em ${nomeMes(mes)} (se foi diferente)</span><input id="c-renda-mes" inputmode="decimal" value="${estado.rendaMes[mes] ?? ""}" placeholder="${p.renda || ""}"><small>Hora extra, bônus, semana a menos... muda o HP do chefe deste mês</small></label>
     <label class="campo"><span>Tema</span><select id="c-tema"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>`}
     <div class="rodape-botoes"><button class="botao" id="c-salvar">${primeiraVez ? "Começar a jornada!" : "Salvar"}</button></div>
     ${primeiraVez ? "" : `<h3 style="margin-top:22px">Backup</h3>
@@ -532,12 +566,54 @@ function modalConfig(primeiraVez = false) {
     <p class="aviso-legal">O Upa Grana é um jogo para criar o hábito de guardar e investir. As dicas são regras gerais de educação financeira, não recomendação de investimento.</p>`, (el) => {
     const tema = $("#c-tema", el);
     if (tema) { try { tema.value = localStorage.getItem("upagrana:tema") || ""; } catch {} }
+    let contas = (estado.contas || []).map((c) => ({ ...c }));
+    if (!contas.length && p.custoVida) contas = [{ id: uid(), nome: "Custo de vida", valor: p.custoVida, frequencia: "mensal" }];
+    const lerContas = () => {
+      el.querySelectorAll(".conta").forEach((row, i) => {
+        contas[i].nome = row.querySelector("[data-c=nome]").value.trim();
+        contas[i].valor = lerNumero(row.querySelector("[data-c=valor]").value);
+        contas[i].frequencia = row.querySelector("[data-c=freq]").value;
+      });
+    };
+    const temp = () => {
+      lerContas();
+      const simulado = { ...estado, contas: contas.filter((c) => c.valor > 0), perfil: { ...p, moeda: $("#c-moeda", el).value, frequencia: $("#c-freq", el).value, renda: lerNumero($("#c-renda", el).value), metaPct: lerNumero($("#c-meta", el).value) || 0, custoVida: 0 } };
+      R.definirMoeda(simulado.perfil.moeda);
+      return simulado;
+    };
+    const resumo = () => {
+      const e = temp(), sem = R.ehSemanal(e);
+      $("#rot-renda", el).textContent = `Renda líquida por ${sem ? "semana" : "mês"} (${R.simboloMoeda()})`;
+      $("#campo-dia", el).style.visibility = sem ? "visible" : "hidden";
+      const meta = R.rendaSemanal(e) * (e.perfil.metaPct || 0) / 100;
+      $("#dica-meta", el).textContent = e.perfil.renda ? `Guardar ${dinheiro(sem ? meta : meta * R.SEMANAS_POR_MES)} por ${sem ? "semana" : "mês"} · chefe do mês de ${nomeMes(mes)}: ${dinheiro(R.rendaDoMes(e, mes) * e.perfil.metaPct / 100)}` : "";
+      const cm = R.custoMensal(e), sobra = R.sobraSemanal(e);
+      $("#resumo-contas", el).textContent = cm ? `Custo: ${dinheiro(R.custoSemanal(e))}/semana · ${dinheiro(cm)}/mês${e.perfil.renda ? ` · sobra ${dinheiro(sobra)}/semana (dá ${Math.max(0, Math.floor(sobra / R.rendaSemanal(e) * 100))}% da renda)` : ""}` : "Liste aluguel, contas, transporte, mercado... para medir sua reserva e o que sobra.";
+    };
+    const desenharContas = () => {
+      $("#contas", el).innerHTML = contas.map((c) => `<div class="conta">
+        <input data-c="nome" value="${esc(c.nome)}" placeholder="ex.: aluguel" maxlength="30">
+        <input data-c="valor" inputmode="decimal" value="${c.valor || ""}" placeholder="0">
+        <select data-c="freq"><option value="semanal" ${c.frequencia === "semanal" ? "selected" : ""}>/semana</option><option value="mensal" ${c.frequencia !== "semanal" ? "selected" : ""}>/mês</option></select>
+        <button type="button" class="del" data-tirar="${c.id}" aria-label="Remover">✕</button></div>`).join("");
+      resumo();
+    };
+    $("#add-conta", el).onclick = () => { lerContas(); contas.push({ id: uid(), nome: "", valor: 0, frequencia: "semanal" }); desenharContas(); el.querySelector(".conta:last-child input").focus(); };
+    $("#contas", el).addEventListener("click", (ev) => { const b = ev.target.closest("[data-tirar]"); if (b) { lerContas(); contas = contas.filter((c) => c.id !== b.dataset.tirar); desenharContas(); } });
+    el.addEventListener("input", resumo);
+    el.addEventListener("change", resumo);
+    desenharContas();
     $("#c-salvar", el).onclick = () => {
       const antes = snapshot();
       p.nome = $("#c-nome", el).value.trim();
+      lerContas();
+      p.moeda = $("#c-moeda", el).value;
+      p.frequencia = $("#c-freq", el).value;
+      p.diaPagamento = Number($("#c-dia", el).value);
+      estado.contas = contas.filter((c) => c.valor > 0).map((c) => ({ ...c, nome: c.nome || "Conta" }));
+      p.custoVida = 0;
       p.renda = lerNumero($("#c-renda", el).value);
       p.metaPct = Math.max(1, Math.min(90, Math.round(lerNumero($("#c-meta", el).value) || 20)));
-      p.custoVida = lerNumero($("#c-custo", el).value);
       const rm = $("#c-renda-mes", el);
       if (rm) { const v = rm.value.trim(); if (v) estado.rendaMes[mes] = lerNumero(v); else delete estado.rendaMes[mes]; }
       if (tema) { try { localStorage.setItem("upagrana:tema", tema.value); } catch {} aplicarTema(); }
@@ -603,7 +679,7 @@ document.addEventListener("click", async (ev) => {
   const del = t.closest("[data-del]");
   if (del) {
     const m = estado.movs.find((x) => x.id === del.dataset.del);
-    if (m && await perguntar(`Apagar ${m.tipo} de ${brl(Math.abs(m.valor))} em ${dataBR(m.data)}?`, { ok: "Apagar", perigo: true })) {
+    if (m && await perguntar(`Apagar ${m.tipo} de ${dinheiro(Math.abs(m.valor))} em ${dataBR(m.data)}?`, { ok: "Apagar", perigo: true })) {
       const antes = snapshot();
       estado.movs = estado.movs.filter((x) => x.id !== m.id);
       salvar(); compararEventos(antes);

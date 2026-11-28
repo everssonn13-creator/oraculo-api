@@ -257,3 +257,8 @@ main { max-width: 760px; margin: 0 auto; padding: 16px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
 .pergunta { z-index: 60; }
 .pergunta .modal-caixa h3 { padding-right: 0; font-size: 17px; }
+.contas { display: grid; gap: 6px; margin-bottom: 8px; }
+.conta { display: grid; grid-template-columns: 1fr 68px 100px 22px; gap: 6px; align-items: center; }
+.conta input, .conta select { width: 100%; min-width: 0; padding: 9px 8px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); font-weight: 700; font-size: 14px; }
+.conta .del { margin: 0; }
+.campo > small#resumo-contas { margin-top: 8px; font-weight: 700; }
