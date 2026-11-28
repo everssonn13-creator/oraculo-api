@@ -72,7 +72,7 @@ main { max-width: 760px; margin: 0 auto; padding: 16px; }
 
 .abas {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--bg2); border-top: 2px solid var(--line);
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
 }
@@ -275,6 +275,24 @@ main { max-width: 760px; margin: 0 auto; padding: 16px; }
 .conta .del { margin: 0; }
 .campo > small#resumo-contas { margin-top: 8px; font-weight: 700; }
 
+.semanas { display: grid; gap: 10px; }
+.semana { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 10px 12px; }
+.semana.pesada { border-color: color-mix(in srgb, var(--bad) 55%, var(--line)); }
+.semana-topo { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; flex-wrap: wrap; font-size: 13px; margin-bottom: 4px; }
+.semana-topo span { color: var(--muted); font-weight: 700; }
+.conta-item { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 6px 0; border-top: 1px dashed var(--line); font-size: 14px; cursor: pointer; }
+.conta-item input { width: 18px; height: 18px; accent-color: var(--good); margin: 0; }
+.conta-item .nome { font-weight: 800; }
+.conta-item small { display: block; color: var(--muted); font-weight: 700; font-size: 11px; }
+.conta-item .v { font-weight: 900; }
+.conta-item.paga .nome, .conta-item.paga .v { text-decoration: line-through; opacity: .55; }
+.conta-item .est { color: var(--muted); font-weight: 900; text-align: center; }
+.linha-lib { display: flex; justify-content: space-between; gap: 10px; font-size: 14px; padding: 4px 0; }
+.resumo-time .stat small { display: block; }
+textarea { width: 100%; padding: 11px 12px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); font: 600 13px/1.4 "Nunito", sans-serif; color: var(--ink); resize: vertical; }
+.linha-titulo + .resumo-time, #resumo-contas { margin-top: 4px; }
+.aba { font-size: 10px; }
+
 </style>
 </head>
 <body>
@@ -307,6 +325,22 @@ main { max-width: 760px; margin: 0 auto; padding: 16px; }
       <div class="grade-time" id="grade-time"></div>
     </section>
 
+    <!-- CONTAS -->
+    <section class="tela" id="tela-contas">
+      <div class="linha-titulo">
+        <h2 class="secao">O que sobra de verdade</h2>
+        <button class="botao mini" id="btn-colar">📋 Colar lista</button>
+      </div>
+      <div id="resumo-contas"></div>
+      <div id="semanas-contas" class="semanas"></div>
+      <div id="liberacoes"></div>
+      <div class="linha-titulo">
+        <h2 class="secao">Suas contas</h2>
+        <button class="botao mini sec" id="btn-nova-conta">＋ Nova</button>
+      </div>
+      <div class="lista-movs" id="lista-contas"></div>
+    </section>
+
     <!-- CONQUISTAS -->
     <section class="tela" id="tela-conquistas">
       <h2 class="secao">Insígnias</h2>
@@ -331,7 +365,8 @@ main { max-width: 760px; margin: 0 auto; padding: 16px; }
   <nav class="abas">
     <button class="aba ativa" data-tela="inicio"><span>🏠</span>Início</button>
     <button class="aba" data-tela="time"><span>🎒</span>Time</button>
-    <button class="aba" data-tela="conquistas"><span>🏅</span>Conquistas</button>
+    <button class="aba" data-tela="contas"><span>💸</span>Contas</button>
+    <button class="aba" data-tela="conquistas"><span>🏅</span>Troféus</button>
     <button class="aba" data-tela="diario"><span>📜</span>Diário</button>
   </nav>
 
@@ -403,6 +438,7 @@ function inicioSemana(dataISO) {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return hojeISO(d);
 }
+const somarDias = (dataISO, n) => { const d = new Date(dataISO + "T12:00:00"); d.setDate(d.getDate() + n); return hojeISO(d); };
 const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 86400000);
 
 // ---------- Estado ----------
@@ -410,7 +446,8 @@ function estadoInicial(hoje = hojeISO()) {
   return {
     versao: 1,
     perfil: { nome: "", moeda: "GBP", frequencia: "semanal", diaPagamento: 5, renda: 0, metaPct: 20, custoVida: 0, inicio: mesDe(hoje) },
-    contas: [],        // { id, nome, valor, frequencia: semanal|mensal }
+    contas: [],        // { id, nome, valor, frequencia: semanal|mensal, dia (mensal), fim, noSalario }
+    pagas: {},         // { "idConta|2026-12-06": true | "2026-11-28" (data em que foi paga antes) }
     time: [...TIME_PADRAO],
     movs: [],          // { id, data, tipo: aporte|resgate|rendimento|ajuste, pilar, valor, nota }
     rendaMes: {},      // { "2026-11": 5200 } — renda real do mês (senão usa perfil.renda)
@@ -438,21 +475,146 @@ function pagamentosNoMes(mes, diaSemana) {
   for (let d = 1, fim = new Date(a, m, 0).getDate(); d <= fim; d++) if (new Date(a, m - 1, d).getDay() === Number(diaSemana)) n++;
   return n;
 }
-// Renda do mês: valor informado no mês; senão renda mensal, ou renda semanal × dias de pagamento do mês (4 ou 5)
+// ---------- Contas reais: dia de vencimento, data final, descontada do salário ----------
+const temContas = (estado) => (estado.contas || []).some((c) => Number(c.valor) > 0);
+const contaAtiva = (c, data) => !c.fim || data <= c.fim;
+const ultimoDia = (mes) => { const [a, m] = mes.split("-").map(Number); return `${mes}-${pad(new Date(a, m, 0).getDate())}`; };
+const diaNoMes = (mes, dia) => `${mes}-${pad(Math.min(Number(dia), Number(ultimoDia(mes).slice(8))))}`;
+const diaPag = (estado) => Number(estado.perfil.diaPagamento ?? 5);
+function datasNoDiaDaSemana(ini, fim, dow) {
+  const out = [];
+  let d = ini;
+  while (new Date(d + "T12:00:00").getDay() !== Number(dow)) d = somarDias(d, 1);
+  for (; d <= fim; d = somarDias(d, 7)) out.push(d);
+  return out;
+}
+const chaveConta = (c, data) => `${c.id}|${data}`;
+// Ocorrências de contas cujo dinheiro sai no período (conta paga antes do vencimento conta no dia em que foi paga)
+function contasNoPeriodo(estado, ini, fim) {
+  const out = [], pagas = estado.pagas || {};
+  const aIni = somarDias(ini, -62), aFim = somarDias(fim, 62);
+  for (const c of estado.contas || []) {
+    const v = Number(c.valor) || 0;
+    if (!(v > 0) || c.noSalario) continue;
+    const ocorr = [];
+    if (c.frequencia === "semanal") {
+      for (const d of datasNoDiaDaSemana(aIni, aFim, diaPag(estado))) ocorr.push({ venc: d, valor: v });
+    } else if (c.dia) {
+      for (let m = mesDe(aIni); m <= mesDe(aFim); m = somarMes(m, 1)) ocorr.push({ venc: diaNoMes(m, c.dia), valor: v });
+    } else { // sem dia fixo: rateada pelos dias do período
+      for (let m = mesDe(ini); m <= mesDe(fim); m = somarMes(m, 1)) {
+        const a = ini > `${m}-01` ? ini : `${m}-01`, b = fim < ultimoDia(m) ? fim : ultimoDia(m);
+        const dias = diasEntre(a, b) + 1, diasMes = Number(ultimoDia(m).slice(8));
+        if (contaAtiva(c, a)) out.push({ conta: c, venc: a, data: a, valor: Math.round((v * dias / diasMes) * 100) / 100, estimada: true, paga: false, chave: null });
+      }
+      continue;
+    }
+    for (const o of ocorr) {
+      if (!contaAtiva(c, o.venc)) continue;
+      const k = chaveConta(c, o.venc), pg = pagas[k];
+      const data = typeof pg === "string" ? pg : o.venc;
+      if (data >= ini && data <= fim) out.push({ conta: c, venc: o.venc, data, valor: o.valor, paga: Boolean(pg), chave: k });
+    }
+  }
+  const juntas = [];
+  for (const o of out) { // conta sem dia fixo que cruza a virada do mês aparece uma vez só
+    const j = o.estimada && juntas.find((x) => x.estimada && x.conta.id === o.conta.id);
+    if (j) j.valor = Math.round((j.valor + o.valor) * 100) / 100; else juntas.push(o);
+  }
+  return juntas.sort((x, y) => x.data.localeCompare(y.data) || x.conta.nome.localeCompare(y.conta.nome));
+}
+const somaValores = (lista) => lista.reduce((t, o) => t + o.valor, 0);
+// Renda que entra no período. Semanal: renda × dias de pagamento; quando um desconto no salário termina, o salário sobe.
+function rendaNoPeriodo(estado, ini, fim) {
+  const r = Number(estado.perfil.renda) || 0;
+  const descontos = (estado.contas || []).filter((c) => c.noSalario && c.fim && c.frequencia === "semanal");
+  if (ehSemanal(estado)) {
+    return datasNoDiaDaSemana(ini, fim, diaPag(estado)).reduce((t, d) => t + r + descontos.filter((c) => d > c.fim).reduce((x, c) => x + Number(c.valor), 0), 0);
+  }
+  let t = 0;
+  for (let m = mesDe(ini); m <= mesDe(fim); m = somarMes(m, 1)) {
+    const a = ini > `${m}-01` ? ini : `${m}-01`, b = fim < ultimoDia(m) ? fim : ultimoDia(m);
+    t += r * (diasEntre(a, b) + 1) / Number(ultimoDia(m).slice(8));
+  }
+  return t;
+}
 function rendaDoMes(estado, mes) {
   if (estado.rendaMes?.[mes] != null) return Number(estado.rendaMes[mes]) || 0;
-  const r = Number(estado.perfil.renda) || 0;
-  return ehSemanal(estado) ? r * pagamentosNoMes(mes, estado.perfil.diaPagamento ?? 5) : r;
+  return Math.round(rendaNoPeriodo(estado, `${mes}-01`, ultimoDia(mes)) * 100) / 100;
 }
 const rendaSemanal = (estado) => (ehSemanal(estado) ? Number(estado.perfil.renda) || 0 : (Number(estado.perfil.renda) || 0) / SEMANAS_POR_MES);
-// Custo de vida mensal: soma das contas (semanais × 52/12) ou o valor informado direto
-function custoMensal(estado) {
-  const contas = estado.contas || [];
-  if (!contas.length) return Number(estado.perfil.custoVida) || 0;
-  return contas.reduce((t, c) => t + (Number(c.valor) || 0) * (c.frequencia === "semanal" ? SEMANAS_POR_MES : 1), 0);
+const custoDoMes = (estado, mes) => (temContas(estado) ? somaValores(contasNoPeriodo(estado, `${mes}-01`, ultimoDia(mes))) : Number(estado.perfil.custoVida) || 0);
+const sobraDoMes = (estado, mes) => rendaDoMes(estado, mes) - custoDoMes(estado, mes);
+function semanaReal(estado, dataISO) {
+  const ini = inicioSemana(dataISO), fim = somarDias(ini, 6);
+  const contas = contasNoPeriodo(estado, ini, fim);
+  const renda = rendaNoPeriodo(estado, ini, fim);
+  const custo = somaValores(contas);
+  return { ini, fim, renda, contas, custo, sobra: renda - custo };
 }
-const custoSemanal = (estado) => custoMensal(estado) / SEMANAS_POR_MES;
-const sobraSemanal = (estado) => rendaSemanal(estado) - custoSemanal(estado);
+// Custo de vida típico de hoje (para a reserva): mensais + semanais × 52/12, só contas ativas e que saem do seu bolso
+function custoMensal(estado, hoje = hojeISO()) {
+  if (!temContas(estado)) return Number(estado.perfil.custoVida) || 0;
+  return estado.contas.filter((c) => !c.noSalario && contaAtiva(c, hoje))
+    .reduce((t, c) => t + (Number(c.valor) || 0) * (c.frequencia === "semanal" ? SEMANAS_POR_MES : 1), 0);
+}
+const custoSemanal = (estado, hoje) => custoMensal(estado, hoje) / SEMANAS_POR_MES;
+const sobraSemanal = (estado, hoje) => rendaSemanal(estado) - custoSemanal(estado, hoje);
+// Contas que vão acabar: quanto dinheiro fica livre
+function liberacoes(estado, hoje = hojeISO()) {
+  return (estado.contas || []).filter((c) => c.fim && c.fim >= hoje && Number(c.valor) > 0)
+    .map((c) => ({ conta: c, fim: c.fim, porMes: Number(c.valor) * (c.frequencia === "semanal" ? SEMANAS_POR_MES : 1) }))
+    .sort((a, b) => a.fim.localeCompare(b.fim));
+}
+
+// ---------- Colar lista de contas (texto livre, como numa conversa) ----------
+const NOMES_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+let seqId = 0;
+const novoId = () => Date.now().toString(36) + (seqId++).toString(36) + Math.random().toString(36).slice(2, 5);
+function lerListaContas(texto, hoje = hojeISO(), diaPagamento = 5) {
+  let freq = "mensal";
+  const contas = [], pagas = {};
+  for (const bruta of String(texto || "").split(/\r?\n/)) {
+    const t = bruta.trim();
+    if (!t) continue;
+    const linha = t.replace(/[*_]/g, "");
+    if (!/^[-•–·]/.test(t)) {
+      if (/semana|semanal/i.test(linha) && !/total/i.test(linha)) freq = "semanal";
+      else if (/mensa|por m[eê]s/i.test(linha) && !/total/i.test(linha)) freq = "mensal";
+      continue;
+    }
+    const corpo = linha.replace(/^[-•–·]\s*/, "");
+    const mv = corpo.match(/(?:£|R\$|€|US\$|\$)\s*([\d.,]*\d)/) || corpo.match(/([\d.,]*\d)\s*(?:libras|reais|euros|d[oó]lares)/i);
+    if (!mv) continue;
+    const c = {
+      id: novoId(),
+      nome: corpo.split(/\s+[—–-]\s+|:\s/)[0].replace(/[~(].*$/, "").trim().slice(0, 30) || "Conta",
+      valor: lerNumero(mv[1]),
+      frequencia: /\/\s*semana|por semana|semanal|toda semana/i.test(corpo) ? "semanal" : /\/\s*m[eê]s|por m[eê]s|mensal/i.test(corpo) ? "mensal" : freq,
+      dia: null, fim: null,
+      noSalario: /descontad[oa]|sai d[oa] sal[aá]rio|direto d[oa] sal[aá]rio/i.test(corpo)
+    };
+    const dm = corpo.match(/\bdia\s+(\d{1,2})\b/i);
+    if (dm && c.frequencia === "mensal") c.dia = Math.min(31, Number(dm[1]));
+    const fm = corpo.match(/(?:última|ultima|até|termina|acaba)[^0-9]{0,12}(\d{1,2})\/(\d{1,2})\/(\d{2,4})/i);
+    if (fm) c.fim = `${fm[3].length === 2 ? "20" + fm[3] : fm[3]}-${pad(fm[2])}-${pad(fm[1])}`;
+    else {
+      const pm = corpo.match(/faltam\s+(\d+)\s+parcelas?/i);
+      if (pm && c.frequencia === "semanal") c.fim = datasNoDiaDaSemana(hoje, somarDias(hoje, 7 * Number(pm[1]) + 7), diaPagamento)[Number(pm[1]) - 1];
+      else if (pm && c.dia) { let m = mesDe(hoje); if (diaNoMes(m, c.dia) < hoje) m = somarMes(m, 1); c.fim = diaNoMes(somarMes(m, Number(pm[1]) - 1), c.dia); }
+    }
+    const pg = corpo.match(new RegExp(`(${NOMES_MESES.join("|")})[^.;)]*?j[aá] (?:foi )?pag`, "i"));
+    if (pg && c.dia) {
+      const idx = NOMES_MESES.indexOf(pg[1].toLowerCase()) + 1;
+      let ano = Number(hoje.slice(0, 4));
+      if (idx < Number(hoje.slice(5, 7))) ano++;
+      const venc = diaNoMes(`${ano}-${pad(idx)}`, c.dia);
+      pagas[chaveConta(c, venc)] = venc > hoje ? hoje : true;
+    }
+    contas.push(c);
+  }
+  return { contas, pagas };
+}
 
 // Dinheiro novo guardado no mês (aportes − resgates). Rendimento e valorização não contam: é esforço seu.
 function aporteLiquidoMes(estado, mes) {
@@ -492,9 +654,11 @@ const CHEFES_ESPECIAIS = {
 function chefeDoMes(estado, mes) {
   const [a, m] = mes.split("-").map(Number);
   const base = CHEFES_ESPECIAIS[mes.slice(5)] || CHEFES[(a * 12 + m) % CHEFES.length];
-  const hpMax = Math.round(rendaDoMes(estado, mes) * (estado.perfil.metaPct || 0) / 100);
+  const meta = (estado.perfil.metaPct || 0) / 100;
+  const sobra = temContas(estado) ? sobraDoMes(estado, mes) : null;
+  const hpMax = Math.round(sobra == null ? rendaDoMes(estado, mes) * meta : Math.max(0, sobra) * meta);
   const dano = Math.max(0, aporteLiquidoMes(estado, mes));
-  return { ...base, mes, hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax, critico: hpMax > 0 && dano >= hpMax * 1.5 };
+  return { ...base, mes, sobra, apertado: sobra != null && sobra <= 0, hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax, critico: hpMax > 0 && dano >= hpMax * 1.5 };
 }
 
 // ---------- Chefinho da semana (para quem recebe por semana) ----------
@@ -503,16 +667,17 @@ const CHEFINHOS = [
   { nome: "Fantasma do App", emoji: "📱" }, { nome: "Goblin do Frete", emoji: "📦" }, { nome: "Rato da Máquina", emoji: "🐀" },
   { nome: "Duende do Uber", emoji: "🚕" }, { nome: "Diabinho do Pub", emoji: "🍺" }
 ];
-const somarDias = (dataISO, n) => { const d = new Date(dataISO + "T12:00:00"); d.setDate(d.getDate() + n); return hojeISO(d); };
 function chefinhoDaSemana(estado, dataISO) {
   const ini = inicioSemana(dataISO), fim = somarDias(ini, 6);
   const sem = semanaISO(ini);
   const base = CHEFINHOS[Number(sem.slice(-2)) % CHEFINHOS.length];
-  const hpMax = Math.round(rendaSemanal(estado) * (estado.perfil.metaPct || 0) / 100);
+  const meta = (estado.perfil.metaPct || 0) / 100;
+  const real = temContas(estado) ? semanaReal(estado, ini) : null;
+  const hpMax = Math.round(real ? Math.max(0, real.sobra) * meta : rendaSemanal(estado) * meta);
   let dano = 0;
   for (const m of estado.movs) if (m.data >= ini && m.data <= fim) dano += m.tipo === "aporte" ? m.valor : m.tipo === "resgate" ? -m.valor : 0;
   dano = Math.max(0, dano);
-  return { ...base, semana: sem, ini, fim, hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax };
+  return { ...base, semana: sem, ini, fim, real, pesada: Boolean(real && real.sobra <= 0 && real.renda > 0), hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax };
 }
 function historicoChefinhos(estado, hoje = hojeISO()) {
   if (!ehSemanal(estado)) return [];
@@ -576,7 +741,7 @@ function progressoMissao(estado, missao, hoje = hojeISO()) {
     case "rendimento": return { feito: daSemana.some((m) => m.tipo === "rendimento"), texto: daSemana.some((m) => m.tipo === "rendimento") ? "Registrado" : "Nenhum ainda" };
     case "atualiza_saldo": return { feito: daSemana.some((m) => m.tipo === "ajuste"), texto: daSemana.some((m) => m.tipo === "ajuste") ? "Atualizado" : "Nenhum ainda" };
     case "quarto_meta": {
-      const alvo = rendaDoMes(estado, mesDe(hoje)) * (estado.perfil.metaPct || 0) / 100 / 4;
+      const alvo = chefeDoMes(estado, mesDe(hoje)).hpMax / 4;
       const tot = aportes.reduce((a, m) => a + m.valor, 0);
       return { feito: alvo > 0 && tot >= alvo, texto: `${dinheiro(tot)} de ${dinheiro(alvo)}` };
     }
@@ -717,11 +882,8 @@ function dicasProfessor(estado, hoje = hojeISO()) {
   }
   if (ehSemanal(estado) && p.renda) {
     const cs = chefinhoDaSemana(estado, hoje);
-    const sobra = sobraSemanal(estado);
-    if ((estado.contas || []).length) dicas.push(sobra > 0
-      ? `Depois das contas, sobram ${dinheiro(sobra)} por semana. Sua meta semanal é ${dinheiro(cs.hpMax)}${cs.hpMax > sobra ? " (acima da sobra: reveja a meta ou as contas)" : ""}.`
-      : `Suas contas (${dinheiro(custoSemanal(estado))}/semana) passam da sua renda semanal. Dá para cortar alguma?`);
-    if (cs.hpMax > 0 && !cs.derrotado) dicas.push(`Chefinho da semana: guarde mais ${dinheiro(cs.hp)} até domingo para derrotar ${cs.nome}.`);
+    if (cs.pesada) dicas.push(`Semana pesada: as contas (${cs.real.contas.filter((o) => o.valor >= 50).map((o) => o.conta.nome).slice(0, 3).join(", ")}) levam a renda toda. Sem chefinho: só não gaste fora do plano 💪`);
+    else if (cs.hpMax > 0 && !cs.derrotado) dicas.push(`Esta semana sobram ${dinheiro(cs.real ? cs.real.sobra : sobraSemanal(estado, hoje))} depois das contas. Guarde mais ${dinheiro(cs.hp)} até domingo para derrotar ${cs.nome}.`);
   }
   const ch = chefeDoMes(estado, mesDe(hoje));
   if (ch.hpMax > 0 && !ch.derrotado) {
@@ -729,6 +891,13 @@ function dicasProfessor(estado, hoje = hojeISO()) {
     const diasRest = new Date(a, m, 0).getDate() - Number(hoje.slice(8));
     dicas.push(`Faltam ${dinheiro(ch.hp)} para derrotar ${ch.nome} — ${diasRest} dia(s) até o fim do mês.`);
   }
+  const lib = liberacoes(estado, hoje);
+  if (lib.length) {
+    const porMes = lib.reduce((t, l) => t + l.porMes, 0);
+    const [a, m, d] = lib[lib.length - 1].fim.split("-");
+    dicas.push(`Até ${d}/${m}/${a} terminam ${lib.map((l) => l.conta.nome).join(" e ")}: libera ~${dinheiro(porMes)}/mês. Decida desde já mandar esse valor direto para aportes!`);
+  }
+  if (ch.apertado) dicas.push(`Em ${mesDe(hoje)} as contas (${dinheiro(custoDoMes(estado, mesDe(hoje)))}) passam da renda (${dinheiro(rendaDoMes(estado, mesDe(hoje)))}). Este mês o objetivo é não usar a reserva.`);
   const famintas = estado.time.filter((id) => { const e = energia(estado, id, hoje); return e && e.pct < 50; });
   if (famintas.length) dicas.push(`${famintas.map((id) => nomeAtual(id, s[id])).join(", ")} está(ão) com fome: sem aporte há mais de 2 meses.`);
   const ovos = estado.time.filter((id) => !(s[id] > 0));
@@ -764,7 +933,7 @@ function lerNumero(v) {
   return Number(t) || 0;
 }
 
-return { ESPECIES, TIME_PADRAO, TAMANHO_TIME, EVOLUCOES, NIVEL_MAX, saldoParaNivel, nivelPorSaldo, estagioPorNivel, hojeISO, mesDe, somarMes, mesesEntre, semanaISO, inicioSemana, estadoInicial, efeitoNoSaldo, saldos, patrimonio, SEMANAS_POR_MES, DIAS_SEMANA, ehSemanal, pagamentosNoMes, rendaDoMes, rendaSemanal, custoMensal, custoSemanal, sobraSemanal, aporteLiquidoMes, taxaPoupanca, CHEFES, CHEFES_ESPECIAIS, chefeDoMes, CHEFINHOS, chefinhoDaSemana, historicoChefinhos, historicoChefes, sequenciaAte, sequenciaAtual, multiplicador, MISSOES, missoesDaSemana, progressoMissao, INSIGNIAS, insigniasConquistadas, xpTotal, xpParaNivelTreinador, nivelTreinador, tituloTreinador, energia, ritmoMensal, projecaoEvolucao, dicasProfessor, nomeAtual, MOEDAS, definirMoeda, simboloMoeda, dinheiro, lerNumero };
+return { ESPECIES, TIME_PADRAO, TAMANHO_TIME, EVOLUCOES, NIVEL_MAX, saldoParaNivel, nivelPorSaldo, estagioPorNivel, hojeISO, mesDe, somarMes, mesesEntre, semanaISO, inicioSemana, somarDias, estadoInicial, efeitoNoSaldo, saldos, patrimonio, SEMANAS_POR_MES, DIAS_SEMANA, ehSemanal, pagamentosNoMes, temContas, contaAtiva, contasNoPeriodo, rendaNoPeriodo, rendaDoMes, rendaSemanal, custoDoMes, sobraDoMes, semanaReal, custoMensal, custoSemanal, sobraSemanal, liberacoes, lerListaContas, aporteLiquidoMes, taxaPoupanca, CHEFES, CHEFES_ESPECIAIS, chefeDoMes, CHEFINHOS, chefinhoDaSemana, historicoChefinhos, historicoChefes, sequenciaAte, sequenciaAtual, multiplicador, MISSOES, missoesDaSemana, progressoMissao, INSIGNIAS, insigniasConquistadas, xpTotal, xpParaNivelTreinador, nivelTreinador, tituloTreinador, energia, ritmoMensal, projecaoEvolucao, dicasProfessor, nomeAtual, MOEDAS, definirMoeda, simboloMoeda, dinheiro, lerNumero };
 })();
 
 const { ESPECIES, dinheiro, lerNumero } = R;
@@ -1008,6 +1177,7 @@ function render() {
   renderTime();
   renderConquistas();
   renderDiario();
+  renderContas();
 }
 
 function spriteHTML(id, saldo, extra = "") {
@@ -1047,8 +1217,14 @@ function renderInicio() {
 
   const cs = R.chefinhoDaSemana(estado, hoje());
   const cardS = $("#card-chefinho");
-  cardS.hidden = !(R.ehSemanal(estado) && cs.hpMax > 0);
-  if (!cardS.hidden) {
+  cardS.hidden = !(R.ehSemanal(estado) && (cs.hpMax > 0 || cs.pesada));
+  if (!cardS.hidden && cs.pesada) {
+    cardS.innerHTML = `<div class="arena"><div>
+      <div class="rotulo">SEMANA PESADA · ATÉ ${dataBR(cs.fim).slice(0, 5)}</div>
+      <div class="chefe-nome" style="font-size:16px">Sem chefinho esta semana</div>
+      <div class="fala" style="margin:0">As contas (${dinheiro(cs.real.custo)}) levam a renda (${dinheiro(cs.real.renda)}). Missão: não gastar nada fora do plano.</div>
+    </div><div class="chefe-emoji" style="font-size:44px">🥵</div></div>`;
+  } else if (!cardS.hidden) {
     const hpS = (cs.hp / cs.hpMax) * 100;
     cardS.innerHTML = `<div class="arena">
       <div>
@@ -1065,7 +1241,9 @@ function renderInicio() {
   const hpPct = c.hpMax > 0 ? (c.hp / c.hpMax) * 100 : 100;
   const [a, m] = mes.split("-").map(Number);
   const diasRest = new Date(a, m, 0).getDate() - Number(hoje().slice(8));
-  $("#card-chefe").innerHTML = c.hpMax <= 0
+  $("#card-chefe").innerHTML = c.apertado
+    ? `<div class="rotulo">CHEFE DE ${nomeMes(mes).toUpperCase()}</div><div class="chefe-nome">Mês apertado</div><p class="fala">As contas do mês (${dinheiro(R.custoDoMes(estado, mes))}) passam da renda (${dinheiro(R.rendaDoMes(estado, mes))}). Objetivo: fechar o mês sem mexer na reserva.</p>`
+    : c.hpMax <= 0
     ? `<div class="rotulo">CHEFE DO MÊS</div><p>Configure sua renda e a meta de poupança em ⚙️ para enfrentar o chefe do mês.</p><button class="botao" data-acao="config">Configurar</button>`
     : `<div class="arena">
         <div>
@@ -1079,7 +1257,7 @@ function renderInicio() {
       </div>
       ${c.derrotado
         ? `<div class="vitoria">🏆 Derrotado! ${c.critico ? "Golpe crítico (150% da meta)!" : `Chegue a ${dinheiro(c.hpMax * 1.5)} para um golpe crítico.`}</div>`
-        : `<div class="alerta">Cada ${R.simboloMoeda()} aportado é dano. A meta é ${p.metaPct}% da renda (${dinheiro(R.rendaDoMes(estado, mes))}).</div>`}`;
+        : `<div class="alerta">Cada ${R.simboloMoeda()} aportado é dano. ${c.sobra == null ? `A meta é ${p.metaPct}% da renda (${dinheiro(R.rendaDoMes(estado, mes))}).` : `A meta é ${p.metaPct}% do que sobra depois das contas (${dinheiro(c.sobra)}).`}</div>`}`;
 
   $("#card-professor").innerHTML = `<div class="avatar">🦉</div><div class="balao"><div class="rotulo" style="margin-bottom:6px">PROFESSORA CORUJA DIZ</div>${R.dicasProfessor(estado).map((d) => `<p>${esc(d)}</p>`).join("")}</div>`;
 
@@ -1146,12 +1324,114 @@ function renderConquistas() {
   $("#titulo-chefinhos").hidden = !semanas.length;
 }
 
+function renderContas() {
+  const mes = R.mesDe(hoje()), tem = R.temContas(estado);
+  const c = R.chefeDoMes(estado, mes);
+  const prox = R.somarMes(mes, 1);
+  const linhaMes = (m) => {
+    const r = R.rendaDoMes(estado, m), k = R.custoDoMes(estado, m), so = r - k;
+    return `<div class="stat"><small>${nomeMes(m)}</small><b class="${so < 0 ? "neg" : ""}">${dinheiro(so)}</b><small>${dinheiro(r)} − ${dinheiro(k)}</small></div>`;
+  };
+  $("#resumo-contas").innerHTML = !tem ? "" : `
+    <div class="resumo-time">${linhaMes(mes)}${linhaMes(prox)}<div class="stat"><small>Custo típico</small><b>${dinheiro(R.custoMensal(estado))}</b><small>por mês</small></div></div>
+    <p class="muted" style="font-size:13px;margin:0 0 6px">Sobra = renda − contas do mês. Meta: guardar ${estado.perfil.metaPct}% da sobra (${dinheiro(c.hpMax)} em ${nomeMes(mes)}).</p>`;
+
+  const lib = R.liberacoes(estado);
+  $("#liberacoes").innerHTML = lib.length ? `<div class="cartao" style="margin:12px 0 0"><div class="rotulo" style="margin-bottom:8px">🔓 DINHEIRO QUE VAI FICAR LIVRE</div>${lib.map((l) =>
+    `<div class="linha-lib"><span>${esc(l.conta.nome)} termina em ${dataBR(l.fim)}</span><b class="pos">+${dinheiro(l.porMes)}/mês</b></div>`).join("")}
+    <p class="muted" style="font-size:13px;margin:8px 0 0">${lib.some((l) => l.conta.noSalario) ? "O que sai direto do salário volta para o salário. " : ""}Total: <b>${dinheiro(lib.reduce((t, l) => t + l.porMes, 0))}/mês</b> a mais. Mande direto para os aportes antes de se acostumar a gastar.</p></div>` : "";
+
+  if (!tem) {
+    $("#semanas-contas").innerHTML = `<div class="vazio">Nenhuma conta cadastrada ainda.<br>Toque em <b>📋 Colar lista</b> e cole suas contas do jeito que você escreveria numa mensagem.</div>`;
+  } else {
+    let d = R.inicioSemana(hoje()), html = "";
+    for (let i = 0; i < 6; i++, d = R.somarDias(d, 7)) {
+      const w = R.semanaReal(estado, d);
+      html += `<div class="semana ${w.sobra < 0 ? "pesada" : ""}">
+        <div class="semana-topo"><b>${i === 0 ? "Esta semana" : "Semana de " + dataBR(w.ini).slice(0, 5)}</b>
+        <span>${w.renda ? "entra " + dinheiro(w.renda) + " · " : ""}sobra <b class="${w.sobra < 0 ? "neg" : "pos"}">${dinheiro(w.sobra)}</b>${w.sobra < 0 ? " 🥵" : ""}</span></div>
+        ${w.contas.map((o) => `<label class="conta-item ${o.paga ? "paga" : ""}">
+          ${o.chave ? `<input type="checkbox" data-paga="${esc(o.chave)}" data-venc="${o.venc}" ${o.paga ? "checked" : ""}>` : `<span class="est" title="Sem dia fixo: valor rateado na semana">≈</span>`}
+          <span class="nome">${esc(o.conta.nome)}<small>${o.estimada ? "sem dia fixo" : (o.data !== o.venc ? "paga antes · vence " : "") + dataBR(o.venc).slice(0, 5)}</small></span>
+          <span class="v">${dinheiro(o.valor)}</span></label>`).join("")}
+      </div>`;
+    }
+    $("#semanas-contas").innerHTML = html;
+  }
+  const contas = [...(estado.contas || [])].sort((a, b) => (a.frequencia === b.frequencia ? 0 : a.frequencia === "mensal" ? -1 : 1) || (a.dia || 99) - (b.dia || 99));
+  $("#lista-contas").innerHTML = contas.map((k) => `<button class="linha" data-editar-conta="${k.id}" style="width:100%;text-align:left">
+    <div class="ico">${k.noSalario ? "🧾" : k.frequencia === "semanal" ? "🔁" : "📅"}</div>
+    <div><b>${esc(k.nome)}</b><small>${k.frequencia === "semanal" ? "toda semana" : k.dia ? "todo dia " + k.dia : "por mês, sem dia fixo"}${k.noSalario ? " · sai do salário" : ""}${k.fim ? " · até " + dataBR(k.fim) : ""}${k.fim && k.fim < hoje() ? " (terminou)" : ""}</small></div>
+    <div class="valor">${dinheiro(k.valor)}</div></button>`).join("");
+}
+
+function modalConta(id = null) {
+  const c = id ? estado.contas.find((k) => k.id === id) : { nome: "", valor: "", frequencia: "mensal", dia: "", fim: "", noSalario: false };
+  abrirModal(`<h3>${id ? "Editar conta" : "Nova conta"}</h3>
+    <div class="duas">
+      <label class="campo"><span>Nome</span><input id="k-nome" value="${esc(c.nome)}" maxlength="30" placeholder="ex.: Aluguel"></label>
+      <label class="campo"><span>Valor (${R.simboloMoeda()})</span><input id="k-valor" inputmode="decimal" value="${c.valor || ""}" placeholder="0"></label>
+    </div>
+    <div class="duas">
+      <label class="campo"><span>Frequência</span><select id="k-freq"><option value="mensal">Todo mês</option><option value="semanal">Toda semana</option></select></label>
+      <label class="campo" id="k-campo-dia"><span>Dia do vencimento</span><input id="k-dia" inputmode="numeric" value="${c.dia || ""}" placeholder="sem dia fixo"></label>
+    </div>
+    <label class="campo"><span>Última parcela (opcional)</span><input id="k-fim" type="date" value="${c.fim || ""}"><small>Para parcelas e contratos que acabam: o jogo mostra o dinheiro que vai ficar livre.</small></label>
+    <label class="campo" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="k-sal" ${c.noSalario ? "checked" : ""} style="width:auto"><span style="margin:0">Já é descontada do salário (não sai do bolso; quando terminar, o salário sobe)</span></label>
+    <div class="rodape-botoes">${id ? `<button class="botao perigo" id="k-apagar">Apagar</button>` : ""}<button class="botao" id="k-salvar">Salvar</button></div>`, (el) => {
+    $("#k-freq", el).value = c.frequencia;
+    const upd = () => { $("#k-campo-dia", el).style.visibility = $("#k-freq", el).value === "mensal" ? "visible" : "hidden"; };
+    $("#k-freq", el).onchange = upd; upd();
+    $("#k-salvar", el).onclick = () => {
+      const valor = lerNumero($("#k-valor", el).value);
+      if (!(valor > 0)) return toast("⚠️", "Informe o valor da conta.");
+      const freq = $("#k-freq", el).value, dia = Math.round(lerNumero($("#k-dia", el).value));
+      const dados = { nome: $("#k-nome", el).value.trim() || "Conta", valor, frequencia: freq, dia: freq === "mensal" && dia >= 1 && dia <= 31 ? dia : null, fim: $("#k-fim", el).value || null, noSalario: $("#k-sal", el).checked };
+      const antes = snapshot();
+      if (id) Object.assign(c, dados); else estado.contas = [...(estado.contas || []), { id: uid(), ...dados }];
+      salvar(); fecharModal(); compararEventos(antes);
+    };
+    $("#k-apagar", el)?.addEventListener("click", async () => {
+      if (!(await perguntar(`Apagar a conta ${c.nome}?`, { ok: "Apagar", perigo: true }))) return;
+      const antes = snapshot();
+      estado.contas = estado.contas.filter((k) => k.id !== id);
+      salvar(); fecharModal(); compararEventos(antes);
+    });
+  });
+}
+
+function modalColar() {
+  abrirModal(`<h3>Colar lista de contas</h3>
+    <p class="muted" style="margin-top:-6px;font-size:13px">Cole do jeito que escreveria numa mensagem. Uma conta por linha, começando com "-". Ex.: <i>- Aluguel — £975, dia 16</i>. Títulos como "Toda semana" mudam a frequência das linhas abaixo. Também entendo "última em 6/1/2027", "faltam 6 parcelas", "descontado do salário", "sem dia fixo" e "a de dezembro já paguei".</p>
+    <label class="campo"><textarea id="t-lista" rows="9" placeholder="*Contas mensais*&#10;- Aluguel — £975, dia 16&#10;&#10;*Toda semana*&#10;- Mercado — £100"></textarea></label>
+    <div class="previa" id="t-previa">Nada lido ainda.</div>
+    <div class="rodape-botoes">${R.temContas(estado) ? `<button class="botao sec" id="t-somar">Adicionar às atuais</button>` : ""}<button class="botao" id="t-trocar">${R.temContas(estado) ? "Substituir todas" : "Usar estas contas"}</button></div>`, (el) => {
+    let lido = { contas: [], pagas: {} };
+    const ler = () => {
+      lido = R.lerListaContas($("#t-lista", el).value, hoje(), estado.perfil.diaPagamento ?? 5);
+      $("#t-previa", el).innerHTML = lido.contas.length ? lido.contas.map((k) => `• ${esc(k.nome)}: ${dinheiro(k.valor)} ${k.frequencia === "semanal" ? "/semana" : k.dia ? "dia " + k.dia : "/mês"}${k.noSalario ? " (do salário)" : ""}${k.fim ? " até " + dataBR(k.fim) : ""}`).join("<br>") + (Object.keys(lido.pagas).length ? "<br>✅ " + Object.keys(lido.pagas).length + " já paga(s)" : "") : "Nada lido ainda.";
+    };
+    $("#t-lista", el).addEventListener("input", ler);
+    const aplicar = (somar) => {
+      if (!lido.contas.length) return toast("⚠️", "Não encontrei nenhuma conta. Comece cada linha com \"-\" e ponha o valor com £.");
+      const antes = snapshot();
+      estado.contas = somar ? [...(estado.contas || []), ...lido.contas] : lido.contas;
+      estado.pagas = { ...(somar ? estado.pagas : {}), ...lido.pagas };
+      salvar(); fecharModal(); compararEventos(antes);
+      toast("💸", `${lido.contas.length} contas cadastradas.`);
+    };
+    $("#t-trocar", el).onclick = () => aplicar(false);
+    $("#t-somar", el)?.addEventListener("click", () => aplicar(true));
+    setTimeout(() => $("#t-lista", el).focus(), 50);
+  });
+}
+
 function renderDiario() {
   const hist = R.historicoChefes(estado).reverse();
   const rend = (mes) => estado.movs.filter((m) => m.tipo === "rendimento" && R.mesDe(m.data) === mes).reduce((a, m) => a + m.valor, 0);
-  $("#tabela-meses").innerHTML = `<table><thead><tr><th>Mês</th><th>Renda</th><th>Guardado</th><th>Taxa</th><th>Rendimentos</th></tr></thead><tbody>${hist.map((h) => {
+  $("#tabela-meses").innerHTML = `<table><thead><tr><th>Mês</th><th>Renda</th><th>Contas</th><th>Guardado</th><th>Taxa</th><th>Rendimentos</th></tr></thead><tbody>${hist.map((h) => {
     const r = R.rendaDoMes(estado, h.mes), g = R.aporteLiquidoMes(estado, h.mes);
-    return `<tr><td>${nomeMes(h.mes)}</td><td><button class="del" style="margin:0;color:inherit;font-weight:800;font-size:13px" data-renda-mes="${h.mes}" title="Editar renda do mês">${dinheiro(r)} ✎</button></td><td class="${g >= 0 ? "pos" : "neg"}">${dinheiro(g)}</td><td>${r ? pct(g / r) : "—"}</td><td>${dinheiro(rend(h.mes))}</td></tr>`;
+    return `<tr><td>${nomeMes(h.mes)}</td><td><button class="del" style="margin:0;color:inherit;font-weight:800;font-size:13px" data-renda-mes="${h.mes}" title="Editar renda do mês">${dinheiro(r)} ✎</button></td><td>${R.temContas(estado) ? dinheiro(R.custoDoMes(estado, h.mes)) : "—"}</td><td class="${g >= 0 ? "pos" : "neg"}">${dinheiro(g)}</td><td>${r ? pct(g / r) : "—"}</td><td>${dinheiro(rend(h.mes))}</td></tr>`;
   }).join("")}</tbody></table>`;
 
   const rotulo = { aporte: ["⬆️", "Aporte", "pos", "+"], resgate: ["⬇️", "Resgate", "neg", "−"], rendimento: ["🍯", "Rendimento", "pos", "+"], ajuste: ["🔄", "Atualização de saldo", "", ""] };
@@ -1305,23 +1585,18 @@ function modalTime() {
 function modalConfig(primeiraVez = false) {
   const p = estado.perfil, mes = R.mesDe(hoje());
   abrirModal(`<h3>${primeiraVez ? "Bem-vindo, treinador! 🧢" : "Configurações"}</h3>
-    ${primeiraVez ? `<p class="muted" style="margin-top:-6px">Seu time começa com 6 ovos, um para cada pilar de investimento. Cada valor guardado faz eles chocarem, subirem de nível e evoluírem. Toda semana aparece um chefinho e todo mês um chefe: derrote-os guardando a sua meta.</p>` : ""}
+    ${primeiraVez ? `<p class="muted" style="margin-top:-6px">Seu time começa com 6 ovos, um para cada pilar de investimento. Cada valor guardado faz eles chocarem, subirem de nível e evoluírem. Os chefes da semana e do mês são calculados sobre o que sobra de verdade depois das suas contas.</p>` : ""}
     <label class="campo"><span>Seu nome de treinador</span><input id="c-nome" value="${esc(p.nome)}" maxlength="30" placeholder="Ash... digo, você"></label>
     <div class="duas">
       <label class="campo"><span>Moeda</span><select id="c-moeda">${Object.entries(R.MOEDAS).map(([k, v]) => `<option value="${k}" ${(p.moeda || "GBP") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="campo"><span>Você recebe</span><select id="c-freq"><option value="semanal" ${R.ehSemanal(estado) ? "selected" : ""}>Por semana</option><option value="mensal" ${R.ehSemanal(estado) ? "" : "selected"}>Por mês</option></select></label>
     </div>
     <div class="duas">
-      <label class="campo"><span id="rot-renda">Renda líquida</span><input id="c-renda" inputmode="decimal" value="${p.renda || ""}" placeholder="0"></label>
+      <label class="campo"><span id="rot-renda">Renda líquida</span><input id="c-renda" inputmode="decimal" value="${p.renda || ""}" placeholder="0"><small>O que cai na conta (já com descontos)</small></label>
       <label class="campo" id="campo-dia"><span>Dia do pagamento</span><select id="c-dia">${R.DIAS_SEMANA.map((d, i) => `<option value="${i}" ${Number(p.diaPagamento ?? 5) === i ? "selected" : ""}>${d}</option>`).join("")}</select></label>
     </div>
-    <label class="campo"><span>Meta de poupança (% da renda)</span><input id="c-meta" inputmode="numeric" value="${p.metaPct}" placeholder="20"><small id="dica-meta"></small></label>
-    <div class="campo"><span>Suas contas fixas</span>
-      <div id="contas" class="contas"></div>
-      <button class="botao sec mini" id="add-conta" type="button">＋ Adicionar conta</button>
-      <small id="resumo-contas"></small>
-    </div>
-    ${primeiraVez ? "" : `<label class="campo"><span>Renda recebida em ${nomeMes(mes)} (se foi diferente)</span><input id="c-renda-mes" inputmode="decimal" value="${estado.rendaMes[mes] ?? ""}" placeholder="${p.renda || ""}"><small>Hora extra, bônus, semana a menos... muda o HP do chefe deste mês</small></label>
+    <label class="campo"><span id="rot-meta">Meta de poupança (%)</span><input id="c-meta" inputmode="numeric" value="${p.metaPct}" placeholder="20"><small id="dica-meta"></small></label>
+    ${primeiraVez ? `<p class="muted" style="font-size:13px">Depois, na aba 💸 Contas, cole a lista das suas contas para o jogo calcular o que sobra em cada semana.</p>` : `<label class="campo"><span>Renda recebida em ${nomeMes(mes)} (se foi diferente)</span><input id="c-renda-mes" inputmode="decimal" value="${estado.rendaMes[mes] ?? ""}" placeholder="automático"><small>Hora extra, bônus, semana a menos... muda o chefe deste mês</small></label>
     <label class="campo"><span>Tema</span><select id="c-tema"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>`}
     <div class="rodape-botoes"><button class="botao" id="c-salvar">${primeiraVez ? "Começar a jornada!" : "Salvar"}</button></div>
     ${primeiraVez ? "" : `<h3 style="margin-top:22px">Backup</h3>
@@ -1333,60 +1608,38 @@ function modalConfig(primeiraVez = false) {
     <p class="aviso-legal">O Upa Grana é um jogo para criar o hábito de guardar e investir. As dicas são regras gerais de educação financeira, não recomendação de investimento.</p>`, (el) => {
     const tema = $("#c-tema", el);
     if (tema) { try { tema.value = localStorage.getItem("upagrana:tema") || ""; } catch {} }
-    let contas = (estado.contas || []).map((c) => ({ ...c }));
-    if (!contas.length && p.custoVida) contas = [{ id: uid(), nome: "Custo de vida", valor: p.custoVida, frequencia: "mensal" }];
-    const lerContas = () => {
-      el.querySelectorAll(".conta").forEach((row, i) => {
-        contas[i].nome = row.querySelector("[data-c=nome]").value.trim();
-        contas[i].valor = lerNumero(row.querySelector("[data-c=valor]").value);
-        contas[i].frequencia = row.querySelector("[data-c=freq]").value;
-      });
-    };
     const temp = () => {
-      lerContas();
-      const simulado = { ...estado, contas: contas.filter((c) => c.valor > 0), perfil: { ...p, moeda: $("#c-moeda", el).value, frequencia: $("#c-freq", el).value, renda: lerNumero($("#c-renda", el).value), metaPct: lerNumero($("#c-meta", el).value) || 0, custoVida: 0 } };
-      R.definirMoeda(simulado.perfil.moeda);
-      return simulado;
+      const e = { ...estado, perfil: { ...p, moeda: $("#c-moeda", el).value, frequencia: $("#c-freq", el).value, diaPagamento: Number($("#c-dia", el).value), renda: lerNumero($("#c-renda", el).value), metaPct: lerNumero($("#c-meta", el).value) || 0 } };
+      R.definirMoeda(e.perfil.moeda);
+      return e;
     };
     const resumo = () => {
-      const e = temp(), sem = R.ehSemanal(e);
+      const e = temp(), sem = R.ehSemanal(e), contas = R.temContas(e);
       $("#rot-renda", el).textContent = `Renda líquida por ${sem ? "semana" : "mês"} (${R.simboloMoeda()})`;
       $("#campo-dia", el).style.visibility = sem ? "visible" : "hidden";
-      const meta = R.rendaSemanal(e) * (e.perfil.metaPct || 0) / 100;
-      $("#dica-meta", el).textContent = e.perfil.renda ? `Guardar ${dinheiro(sem ? meta : meta * R.SEMANAS_POR_MES)} por ${sem ? "semana" : "mês"} · chefe do mês de ${nomeMes(mes)}: ${dinheiro(R.rendaDoMes(e, mes) * e.perfil.metaPct / 100)}` : "";
-      const cm = R.custoMensal(e), sobra = R.sobraSemanal(e);
-      $("#resumo-contas", el).textContent = cm ? `Custo: ${dinheiro(R.custoSemanal(e))}/semana · ${dinheiro(cm)}/mês${e.perfil.renda ? ` · sobra ${dinheiro(sobra)}/semana (dá ${Math.max(0, Math.floor(sobra / R.rendaSemanal(e) * 100))}% da renda)` : ""}` : "Liste aluguel, contas, transporte, mercado... para medir sua reserva e o que sobra.";
+      $("#rot-meta", el).textContent = contas ? "Meta: guardar quantos % do que sobra" : "Meta de poupança (% da renda)";
+      const c = R.chefeDoMes(e, mes);
+      $("#dica-meta", el).textContent = !e.perfil.renda ? "" : contas
+        ? `Em ${nomeMes(mes)}: renda ${dinheiro(R.rendaDoMes(e, mes))} − contas ${dinheiro(R.custoDoMes(e, mes))} = sobra ${dinheiro(c.sobra)} → chefe de ${dinheiro(c.hpMax)}`
+        : `Chefe de ${nomeMes(mes)}: ${dinheiro(c.hpMax)}. Cadastre suas contas para a meta ficar realista.`;
     };
-    const desenharContas = () => {
-      $("#contas", el).innerHTML = contas.map((c) => `<div class="conta">
-        <input data-c="nome" value="${esc(c.nome)}" placeholder="ex.: aluguel" maxlength="30">
-        <input data-c="valor" inputmode="decimal" value="${c.valor || ""}" placeholder="0">
-        <select data-c="freq"><option value="semanal" ${c.frequencia === "semanal" ? "selected" : ""}>/semana</option><option value="mensal" ${c.frequencia !== "semanal" ? "selected" : ""}>/mês</option></select>
-        <button type="button" class="del" data-tirar="${c.id}" aria-label="Remover">✕</button></div>`).join("");
-      resumo();
-    };
-    $("#add-conta", el).onclick = () => { lerContas(); contas.push({ id: uid(), nome: "", valor: 0, frequencia: "semanal" }); desenharContas(); el.querySelector(".conta:last-child input").focus(); };
-    $("#contas", el).addEventListener("click", (ev) => { const b = ev.target.closest("[data-tirar]"); if (b) { lerContas(); contas = contas.filter((c) => c.id !== b.dataset.tirar); desenharContas(); } });
     el.addEventListener("input", resumo);
     el.addEventListener("change", resumo);
-    desenharContas();
+    resumo();
     $("#c-salvar", el).onclick = () => {
       const antes = snapshot();
       p.nome = $("#c-nome", el).value.trim();
-      lerContas();
       p.moeda = $("#c-moeda", el).value;
       p.frequencia = $("#c-freq", el).value;
       p.diaPagamento = Number($("#c-dia", el).value);
-      estado.contas = contas.filter((c) => c.valor > 0).map((c) => ({ ...c, nome: c.nome || "Conta" }));
-      p.custoVida = 0;
       p.renda = lerNumero($("#c-renda", el).value);
-      p.metaPct = Math.max(1, Math.min(90, Math.round(lerNumero($("#c-meta", el).value) || 20)));
+      p.metaPct = Math.max(1, Math.min(100, Math.round(lerNumero($("#c-meta", el).value) || 20)));
       const rm = $("#c-renda-mes", el);
       if (rm) { const v = rm.value.trim(); if (v) estado.rendaMes[mes] = lerNumero(v); else delete estado.rendaMes[mes]; }
       if (tema) { try { localStorage.setItem("upagrana:tema", tema.value); } catch {} aplicarTema(); }
       salvar(); fecharModal();
       compararEventos(antes);
-      if (primeiraVez) setTimeout(() => toast("🥚", "Toque em ＋ e faça seu primeiro aporte para chocar um ovo!"), 400);
+      if (primeiraVez) setTimeout(() => toast("💸", "Agora vá na aba Contas e cole a lista das suas contas."), 400);
     };
     $("#c-exp", el)?.addEventListener("click", async () => {
       const nome = `upa-grana-${hoje()}.json`, txt = JSON.stringify(estado, null, 2);
@@ -1433,6 +1686,16 @@ document.addEventListener("click", async (ev) => {
     window.scrollTo({ top: 0 });
     return;
   }
+  const pg = t.closest("[data-paga]");
+  if (pg) {
+    estado.pagas = estado.pagas || {};
+    if (pg.checked) estado.pagas[pg.dataset.paga] = pg.dataset.venc > hoje() ? hoje() : true; // paga antes: o dinheiro sai hoje
+    else delete estado.pagas[pg.dataset.paga];
+    salvar(); render();
+    return;
+  }
+  const ec = t.closest("[data-editar-conta]");
+  if (ec) return modalConta(ec.dataset.editarConta);
   const cri = t.closest("[data-criatura]");
   if (cri) return modalCriatura(cri.dataset.criatura);
   const mis = t.closest("[data-missao]");
@@ -1468,6 +1731,8 @@ document.addEventListener("click", async (ev) => {
 $("#fab").onclick = () => modalMov();
 $("#btn-config").onclick = () => modalConfig();
 $("#btn-editar-time").onclick = modalTime;
+$("#btn-nova-conta").onclick = () => modalConta();
+$("#btn-colar").onclick = modalColar;
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#modal").hidden) fecharModal(); });
 
 // ================= Início =================

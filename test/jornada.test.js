@@ -148,3 +148,25 @@ test("lê valores em formato britânico e brasileiro", () => {
   R.definirMoeda("GBP");
   assert.match(R.dinheiro(12.5), /£/);
 });
+
+test("lê a lista de contas colada e calcula a sobra real por semana e por mês", async () => {
+  const txt = await fs.readFile(new URL("./fixtures/lista-contas.txt", import.meta.url), "utf8");
+  const { contas, pagas } = R.lerListaContas(txt, "2026-11-28");
+  assert.equal(contas.length, 8);
+  const por = Object.fromEntries(contas.map((c) => [c.nome, c]));
+  assert.equal(por["Aluguel"].dia, 16);
+  assert.equal(por["Luz"].dia, null);
+  assert.equal(por["Passe"].fim, "2027-01-06");
+  assert.equal(por["Carro"].frequencia, "semanal");
+  assert.equal(por["Carro"].noSalario, true);
+  assert.equal(por["Carro"].fim, "2027-01-08");
+  assert.deepEqual(Object.values(pagas), ["2026-11-28"]); // passagem de dezembro paga hoje
+  const e = { ...base([], { frequencia: "semanal", diaPagamento: 5, renda: 700, metaPct: 30, inicio: "2026-11" }), contas, pagas };
+  assert.equal(Math.round(R.custoMensal(e, "2026-11-28")), Math.round(1340 + 130 * 52 / 12));
+  assert.equal(R.custoDoMes(e, "2026-12"), 1340 - 100 + 130 * 4); // passe de dezembro já saiu em novembro
+  assert.equal(R.rendaDoMes(e, "2027-01"), 700 * 5 + 150 * 3); // carro acaba em 8/1: salário sobe
+  assert.ok(R.semanaReal(e, "2026-12-16").sobra < 0); // semana do aluguel
+  assert.equal(R.chefinhoDaSemana(e, "2026-12-16").pesada, true);
+  assert.equal(R.chefeDoMes(e, "2026-12").hpMax, Math.round((2800 - 1760) * 0.3));
+  assert.equal(R.liberacoes(e, "2026-11-28").length, 2);
+});

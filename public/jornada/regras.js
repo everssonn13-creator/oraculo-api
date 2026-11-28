@@ -52,6 +52,7 @@ export function inicioSemana(dataISO) {
   d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
   return hojeISO(d);
 }
+export const somarDias = (dataISO, n) => { const d = new Date(dataISO + "T12:00:00"); d.setDate(d.getDate() + n); return hojeISO(d); };
 const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 86400000);
 
 // ---------- Estado ----------
@@ -59,7 +60,8 @@ export function estadoInicial(hoje = hojeISO()) {
   return {
     versao: 1,
     perfil: { nome: "", moeda: "GBP", frequencia: "semanal", diaPagamento: 5, renda: 0, metaPct: 20, custoVida: 0, inicio: mesDe(hoje) },
-    contas: [],        // { id, nome, valor, frequencia: semanal|mensal }
+    contas: [],        // { id, nome, valor, frequencia: semanal|mensal, dia (mensal), fim, noSalario }
+    pagas: {},         // { "idConta|2026-12-06": true | "2026-11-28" (data em que foi paga antes) }
     time: [...TIME_PADRAO],
     movs: [],          // { id, data, tipo: aporte|resgate|rendimento|ajuste, pilar, valor, nota }
     rendaMes: {},      // { "2026-11": 5200 } — renda real do mês (senão usa perfil.renda)
@@ -87,21 +89,146 @@ export function pagamentosNoMes(mes, diaSemana) {
   for (let d = 1, fim = new Date(a, m, 0).getDate(); d <= fim; d++) if (new Date(a, m - 1, d).getDay() === Number(diaSemana)) n++;
   return n;
 }
-// Renda do mês: valor informado no mês; senão renda mensal, ou renda semanal × dias de pagamento do mês (4 ou 5)
+// ---------- Contas reais: dia de vencimento, data final, descontada do salário ----------
+export const temContas = (estado) => (estado.contas || []).some((c) => Number(c.valor) > 0);
+export const contaAtiva = (c, data) => !c.fim || data <= c.fim;
+const ultimoDia = (mes) => { const [a, m] = mes.split("-").map(Number); return `${mes}-${pad(new Date(a, m, 0).getDate())}`; };
+const diaNoMes = (mes, dia) => `${mes}-${pad(Math.min(Number(dia), Number(ultimoDia(mes).slice(8))))}`;
+const diaPag = (estado) => Number(estado.perfil.diaPagamento ?? 5);
+function datasNoDiaDaSemana(ini, fim, dow) {
+  const out = [];
+  let d = ini;
+  while (new Date(d + "T12:00:00").getDay() !== Number(dow)) d = somarDias(d, 1);
+  for (; d <= fim; d = somarDias(d, 7)) out.push(d);
+  return out;
+}
+const chaveConta = (c, data) => `${c.id}|${data}`;
+// Ocorrências de contas cujo dinheiro sai no período (conta paga antes do vencimento conta no dia em que foi paga)
+export function contasNoPeriodo(estado, ini, fim) {
+  const out = [], pagas = estado.pagas || {};
+  const aIni = somarDias(ini, -62), aFim = somarDias(fim, 62);
+  for (const c of estado.contas || []) {
+    const v = Number(c.valor) || 0;
+    if (!(v > 0) || c.noSalario) continue;
+    const ocorr = [];
+    if (c.frequencia === "semanal") {
+      for (const d of datasNoDiaDaSemana(aIni, aFim, diaPag(estado))) ocorr.push({ venc: d, valor: v });
+    } else if (c.dia) {
+      for (let m = mesDe(aIni); m <= mesDe(aFim); m = somarMes(m, 1)) ocorr.push({ venc: diaNoMes(m, c.dia), valor: v });
+    } else { // sem dia fixo: rateada pelos dias do período
+      for (let m = mesDe(ini); m <= mesDe(fim); m = somarMes(m, 1)) {
+        const a = ini > `${m}-01` ? ini : `${m}-01`, b = fim < ultimoDia(m) ? fim : ultimoDia(m);
+        const dias = diasEntre(a, b) + 1, diasMes = Number(ultimoDia(m).slice(8));
+        if (contaAtiva(c, a)) out.push({ conta: c, venc: a, data: a, valor: Math.round((v * dias / diasMes) * 100) / 100, estimada: true, paga: false, chave: null });
+      }
+      continue;
+    }
+    for (const o of ocorr) {
+      if (!contaAtiva(c, o.venc)) continue;
+      const k = chaveConta(c, o.venc), pg = pagas[k];
+      const data = typeof pg === "string" ? pg : o.venc;
+      if (data >= ini && data <= fim) out.push({ conta: c, venc: o.venc, data, valor: o.valor, paga: Boolean(pg), chave: k });
+    }
+  }
+  const juntas = [];
+  for (const o of out) { // conta sem dia fixo que cruza a virada do mês aparece uma vez só
+    const j = o.estimada && juntas.find((x) => x.estimada && x.conta.id === o.conta.id);
+    if (j) j.valor = Math.round((j.valor + o.valor) * 100) / 100; else juntas.push(o);
+  }
+  return juntas.sort((x, y) => x.data.localeCompare(y.data) || x.conta.nome.localeCompare(y.conta.nome));
+}
+const somaValores = (lista) => lista.reduce((t, o) => t + o.valor, 0);
+// Renda que entra no período. Semanal: renda × dias de pagamento; quando um desconto no salário termina, o salário sobe.
+export function rendaNoPeriodo(estado, ini, fim) {
+  const r = Number(estado.perfil.renda) || 0;
+  const descontos = (estado.contas || []).filter((c) => c.noSalario && c.fim && c.frequencia === "semanal");
+  if (ehSemanal(estado)) {
+    return datasNoDiaDaSemana(ini, fim, diaPag(estado)).reduce((t, d) => t + r + descontos.filter((c) => d > c.fim).reduce((x, c) => x + Number(c.valor), 0), 0);
+  }
+  let t = 0;
+  for (let m = mesDe(ini); m <= mesDe(fim); m = somarMes(m, 1)) {
+    const a = ini > `${m}-01` ? ini : `${m}-01`, b = fim < ultimoDia(m) ? fim : ultimoDia(m);
+    t += r * (diasEntre(a, b) + 1) / Number(ultimoDia(m).slice(8));
+  }
+  return t;
+}
 export function rendaDoMes(estado, mes) {
   if (estado.rendaMes?.[mes] != null) return Number(estado.rendaMes[mes]) || 0;
-  const r = Number(estado.perfil.renda) || 0;
-  return ehSemanal(estado) ? r * pagamentosNoMes(mes, estado.perfil.diaPagamento ?? 5) : r;
+  return Math.round(rendaNoPeriodo(estado, `${mes}-01`, ultimoDia(mes)) * 100) / 100;
 }
 export const rendaSemanal = (estado) => (ehSemanal(estado) ? Number(estado.perfil.renda) || 0 : (Number(estado.perfil.renda) || 0) / SEMANAS_POR_MES);
-// Custo de vida mensal: soma das contas (semanais × 52/12) ou o valor informado direto
-export function custoMensal(estado) {
-  const contas = estado.contas || [];
-  if (!contas.length) return Number(estado.perfil.custoVida) || 0;
-  return contas.reduce((t, c) => t + (Number(c.valor) || 0) * (c.frequencia === "semanal" ? SEMANAS_POR_MES : 1), 0);
+export const custoDoMes = (estado, mes) => (temContas(estado) ? somaValores(contasNoPeriodo(estado, `${mes}-01`, ultimoDia(mes))) : Number(estado.perfil.custoVida) || 0);
+export const sobraDoMes = (estado, mes) => rendaDoMes(estado, mes) - custoDoMes(estado, mes);
+export function semanaReal(estado, dataISO) {
+  const ini = inicioSemana(dataISO), fim = somarDias(ini, 6);
+  const contas = contasNoPeriodo(estado, ini, fim);
+  const renda = rendaNoPeriodo(estado, ini, fim);
+  const custo = somaValores(contas);
+  return { ini, fim, renda, contas, custo, sobra: renda - custo };
 }
-export const custoSemanal = (estado) => custoMensal(estado) / SEMANAS_POR_MES;
-export const sobraSemanal = (estado) => rendaSemanal(estado) - custoSemanal(estado);
+// Custo de vida típico de hoje (para a reserva): mensais + semanais × 52/12, só contas ativas e que saem do seu bolso
+export function custoMensal(estado, hoje = hojeISO()) {
+  if (!temContas(estado)) return Number(estado.perfil.custoVida) || 0;
+  return estado.contas.filter((c) => !c.noSalario && contaAtiva(c, hoje))
+    .reduce((t, c) => t + (Number(c.valor) || 0) * (c.frequencia === "semanal" ? SEMANAS_POR_MES : 1), 0);
+}
+export const custoSemanal = (estado, hoje) => custoMensal(estado, hoje) / SEMANAS_POR_MES;
+export const sobraSemanal = (estado, hoje) => rendaSemanal(estado) - custoSemanal(estado, hoje);
+// Contas que vão acabar: quanto dinheiro fica livre
+export function liberacoes(estado, hoje = hojeISO()) {
+  return (estado.contas || []).filter((c) => c.fim && c.fim >= hoje && Number(c.valor) > 0)
+    .map((c) => ({ conta: c, fim: c.fim, porMes: Number(c.valor) * (c.frequencia === "semanal" ? SEMANAS_POR_MES : 1) }))
+    .sort((a, b) => a.fim.localeCompare(b.fim));
+}
+
+// ---------- Colar lista de contas (texto livre, como numa conversa) ----------
+const NOMES_MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+let seqId = 0;
+const novoId = () => Date.now().toString(36) + (seqId++).toString(36) + Math.random().toString(36).slice(2, 5);
+export function lerListaContas(texto, hoje = hojeISO(), diaPagamento = 5) {
+  let freq = "mensal";
+  const contas = [], pagas = {};
+  for (const bruta of String(texto || "").split(/\r?\n/)) {
+    const t = bruta.trim();
+    if (!t) continue;
+    const linha = t.replace(/[*_]/g, "");
+    if (!/^[-•–·]/.test(t)) {
+      if (/semana|semanal/i.test(linha) && !/total/i.test(linha)) freq = "semanal";
+      else if (/mensa|por m[eê]s/i.test(linha) && !/total/i.test(linha)) freq = "mensal";
+      continue;
+    }
+    const corpo = linha.replace(/^[-•–·]\s*/, "");
+    const mv = corpo.match(/(?:£|R\$|€|US\$|\$)\s*([\d.,]*\d)/) || corpo.match(/([\d.,]*\d)\s*(?:libras|reais|euros|d[oó]lares)/i);
+    if (!mv) continue;
+    const c = {
+      id: novoId(),
+      nome: corpo.split(/\s+[—–-]\s+|:\s/)[0].replace(/[~(].*$/, "").trim().slice(0, 30) || "Conta",
+      valor: lerNumero(mv[1]),
+      frequencia: /\/\s*semana|por semana|semanal|toda semana/i.test(corpo) ? "semanal" : /\/\s*m[eê]s|por m[eê]s|mensal/i.test(corpo) ? "mensal" : freq,
+      dia: null, fim: null,
+      noSalario: /descontad[oa]|sai d[oa] sal[aá]rio|direto d[oa] sal[aá]rio/i.test(corpo)
+    };
+    const dm = corpo.match(/\bdia\s+(\d{1,2})\b/i);
+    if (dm && c.frequencia === "mensal") c.dia = Math.min(31, Number(dm[1]));
+    const fm = corpo.match(/(?:última|ultima|até|termina|acaba)[^0-9]{0,12}(\d{1,2})\/(\d{1,2})\/(\d{2,4})/i);
+    if (fm) c.fim = `${fm[3].length === 2 ? "20" + fm[3] : fm[3]}-${pad(fm[2])}-${pad(fm[1])}`;
+    else {
+      const pm = corpo.match(/faltam\s+(\d+)\s+parcelas?/i);
+      if (pm && c.frequencia === "semanal") c.fim = datasNoDiaDaSemana(hoje, somarDias(hoje, 7 * Number(pm[1]) + 7), diaPagamento)[Number(pm[1]) - 1];
+      else if (pm && c.dia) { let m = mesDe(hoje); if (diaNoMes(m, c.dia) < hoje) m = somarMes(m, 1); c.fim = diaNoMes(somarMes(m, Number(pm[1]) - 1), c.dia); }
+    }
+    const pg = corpo.match(new RegExp(`(${NOMES_MESES.join("|")})[^.;)]*?j[aá] (?:foi )?pag`, "i"));
+    if (pg && c.dia) {
+      const idx = NOMES_MESES.indexOf(pg[1].toLowerCase()) + 1;
+      let ano = Number(hoje.slice(0, 4));
+      if (idx < Number(hoje.slice(5, 7))) ano++;
+      const venc = diaNoMes(`${ano}-${pad(idx)}`, c.dia);
+      pagas[chaveConta(c, venc)] = venc > hoje ? hoje : true;
+    }
+    contas.push(c);
+  }
+  return { contas, pagas };
+}
 
 // Dinheiro novo guardado no mês (aportes − resgates). Rendimento e valorização não contam: é esforço seu.
 export function aporteLiquidoMes(estado, mes) {
@@ -141,9 +268,11 @@ export const CHEFES_ESPECIAIS = {
 export function chefeDoMes(estado, mes) {
   const [a, m] = mes.split("-").map(Number);
   const base = CHEFES_ESPECIAIS[mes.slice(5)] || CHEFES[(a * 12 + m) % CHEFES.length];
-  const hpMax = Math.round(rendaDoMes(estado, mes) * (estado.perfil.metaPct || 0) / 100);
+  const meta = (estado.perfil.metaPct || 0) / 100;
+  const sobra = temContas(estado) ? sobraDoMes(estado, mes) : null;
+  const hpMax = Math.round(sobra == null ? rendaDoMes(estado, mes) * meta : Math.max(0, sobra) * meta);
   const dano = Math.max(0, aporteLiquidoMes(estado, mes));
-  return { ...base, mes, hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax, critico: hpMax > 0 && dano >= hpMax * 1.5 };
+  return { ...base, mes, sobra, apertado: sobra != null && sobra <= 0, hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax, critico: hpMax > 0 && dano >= hpMax * 1.5 };
 }
 
 // ---------- Chefinho da semana (para quem recebe por semana) ----------
@@ -152,16 +281,17 @@ export const CHEFINHOS = [
   { nome: "Fantasma do App", emoji: "📱" }, { nome: "Goblin do Frete", emoji: "📦" }, { nome: "Rato da Máquina", emoji: "🐀" },
   { nome: "Duende do Uber", emoji: "🚕" }, { nome: "Diabinho do Pub", emoji: "🍺" }
 ];
-const somarDias = (dataISO, n) => { const d = new Date(dataISO + "T12:00:00"); d.setDate(d.getDate() + n); return hojeISO(d); };
 export function chefinhoDaSemana(estado, dataISO) {
   const ini = inicioSemana(dataISO), fim = somarDias(ini, 6);
   const sem = semanaISO(ini);
   const base = CHEFINHOS[Number(sem.slice(-2)) % CHEFINHOS.length];
-  const hpMax = Math.round(rendaSemanal(estado) * (estado.perfil.metaPct || 0) / 100);
+  const meta = (estado.perfil.metaPct || 0) / 100;
+  const real = temContas(estado) ? semanaReal(estado, ini) : null;
+  const hpMax = Math.round(real ? Math.max(0, real.sobra) * meta : rendaSemanal(estado) * meta);
   let dano = 0;
   for (const m of estado.movs) if (m.data >= ini && m.data <= fim) dano += m.tipo === "aporte" ? m.valor : m.tipo === "resgate" ? -m.valor : 0;
   dano = Math.max(0, dano);
-  return { ...base, semana: sem, ini, fim, hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax };
+  return { ...base, semana: sem, ini, fim, real, pesada: Boolean(real && real.sobra <= 0 && real.renda > 0), hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax };
 }
 export function historicoChefinhos(estado, hoje = hojeISO()) {
   if (!ehSemanal(estado)) return [];
@@ -225,7 +355,7 @@ export function progressoMissao(estado, missao, hoje = hojeISO()) {
     case "rendimento": return { feito: daSemana.some((m) => m.tipo === "rendimento"), texto: daSemana.some((m) => m.tipo === "rendimento") ? "Registrado" : "Nenhum ainda" };
     case "atualiza_saldo": return { feito: daSemana.some((m) => m.tipo === "ajuste"), texto: daSemana.some((m) => m.tipo === "ajuste") ? "Atualizado" : "Nenhum ainda" };
     case "quarto_meta": {
-      const alvo = rendaDoMes(estado, mesDe(hoje)) * (estado.perfil.metaPct || 0) / 100 / 4;
+      const alvo = chefeDoMes(estado, mesDe(hoje)).hpMax / 4;
       const tot = aportes.reduce((a, m) => a + m.valor, 0);
       return { feito: alvo > 0 && tot >= alvo, texto: `${dinheiro(tot)} de ${dinheiro(alvo)}` };
     }
@@ -366,11 +496,8 @@ export function dicasProfessor(estado, hoje = hojeISO()) {
   }
   if (ehSemanal(estado) && p.renda) {
     const cs = chefinhoDaSemana(estado, hoje);
-    const sobra = sobraSemanal(estado);
-    if ((estado.contas || []).length) dicas.push(sobra > 0
-      ? `Depois das contas, sobram ${dinheiro(sobra)} por semana. Sua meta semanal é ${dinheiro(cs.hpMax)}${cs.hpMax > sobra ? " (acima da sobra: reveja a meta ou as contas)" : ""}.`
-      : `Suas contas (${dinheiro(custoSemanal(estado))}/semana) passam da sua renda semanal. Dá para cortar alguma?`);
-    if (cs.hpMax > 0 && !cs.derrotado) dicas.push(`Chefinho da semana: guarde mais ${dinheiro(cs.hp)} até domingo para derrotar ${cs.nome}.`);
+    if (cs.pesada) dicas.push(`Semana pesada: as contas (${cs.real.contas.filter((o) => o.valor >= 50).map((o) => o.conta.nome).slice(0, 3).join(", ")}) levam a renda toda. Sem chefinho: só não gaste fora do plano 💪`);
+    else if (cs.hpMax > 0 && !cs.derrotado) dicas.push(`Esta semana sobram ${dinheiro(cs.real ? cs.real.sobra : sobraSemanal(estado, hoje))} depois das contas. Guarde mais ${dinheiro(cs.hp)} até domingo para derrotar ${cs.nome}.`);
   }
   const ch = chefeDoMes(estado, mesDe(hoje));
   if (ch.hpMax > 0 && !ch.derrotado) {
@@ -378,6 +505,13 @@ export function dicasProfessor(estado, hoje = hojeISO()) {
     const diasRest = new Date(a, m, 0).getDate() - Number(hoje.slice(8));
     dicas.push(`Faltam ${dinheiro(ch.hp)} para derrotar ${ch.nome} — ${diasRest} dia(s) até o fim do mês.`);
   }
+  const lib = liberacoes(estado, hoje);
+  if (lib.length) {
+    const porMes = lib.reduce((t, l) => t + l.porMes, 0);
+    const [a, m, d] = lib[lib.length - 1].fim.split("-");
+    dicas.push(`Até ${d}/${m}/${a} terminam ${lib.map((l) => l.conta.nome).join(" e ")}: libera ~${dinheiro(porMes)}/mês. Decida desde já mandar esse valor direto para aportes!`);
+  }
+  if (ch.apertado) dicas.push(`Em ${mesDe(hoje)} as contas (${dinheiro(custoDoMes(estado, mesDe(hoje)))}) passam da renda (${dinheiro(rendaDoMes(estado, mesDe(hoje)))}). Este mês o objetivo é não usar a reserva.`);
   const famintas = estado.time.filter((id) => { const e = energia(estado, id, hoje); return e && e.pct < 50; });
   if (famintas.length) dicas.push(`${famintas.map((id) => nomeAtual(id, s[id])).join(", ")} está(ão) com fome: sem aporte há mais de 2 meses.`);
   const ovos = estado.time.filter((id) => !(s[id] > 0));
