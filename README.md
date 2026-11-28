@@ -33,6 +33,8 @@ Jogo para criar o hábito de guardar e investir. Cada pilar dos seus investiment
 
 O progresso fica no navegador e é sincronizado em `DATA_DIR/upa-grana.json` (`GET/PUT /api/jornada/estado`) para usar no celular e no computador. Defina `JORNADA_SENHA` para exigir senha (o app pede uma vez e lembra). Há exportar/importar backup em ⚙️.
 
+`node scripts/build-upa-grana.mjs` gera `public/jornada/upa-grana.html`, o jogo num arquivo só (sem servidor). Essa é a versão publicada no claude.ai, que salva o progresso no armazenamento privado da sua conta.
+
 ## Centris IA
 
 Tela principal é uma conversa com o **Assessor IA**: as análises aparecem com mapa do Brasil

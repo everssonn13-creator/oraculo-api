@@ -1,0 +1,1317 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#14122b">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Upa Grana</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🐢</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Pixelify+Sans:wght@500;700&family=Nunito:wght@500;700;800;900&display=swap" rel="stylesheet">
+  <style>
+:root {
+  --bg: #f3f0ff;
+  --bg2: #e7e2fb;
+  --card: #ffffff;
+  --ink: #1d1838;
+  --muted: #6b6590;
+  --line: #d9d3f2;
+  --accent: #6c4cff;
+  --accent-ink: #ffffff;
+  --good: #1fae6b;
+  --bad: #e5484d;
+  --gold: #e6a700;
+  --hp-bg: #e4e0f5;
+  --shadow: 0 3px 0 #d0c8ef;
+  --pixel: "Pixelify Sans", ui-monospace, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #14122b; --bg2: #1c1938; --card: #221f42; --ink: #f1eeff; --muted: #a39dc9;
+    --line: #353063; --accent: #8b72ff; --hp-bg: #2f2a58; --shadow: 0 3px 0 #0c0a1e; --gold: #ffc83d;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #14122b; --bg2: #1c1938; --card: #221f42; --ink: #f1eeff; --muted: #a39dc9;
+  --line: #353063; --accent: #8b72ff; --hp-bg: #2f2a58; --shadow: 0 3px 0 #0c0a1e; --gold: #ffc83d;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
+  background-size: 18px 18px;
+  color: var(--ink);
+  font-family: "Nunito", system-ui, sans-serif;
+  font-size: 15px;
+  min-height: 100vh;
+  padding-bottom: calc(90px + env(safe-area-inset-bottom));
+}
+button { font: inherit; color: inherit; cursor: pointer; }
+input, select { font: inherit; color: var(--ink); }
+
+/* ---------- topo e abas ---------- */
+.topo {
+  position: sticky; top: 0; z-index: 10;
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 12px 16px; background: var(--bg2); border-bottom: 2px solid var(--line);
+}
+.marca { font-family: var(--pixel); font-weight: 700; font-size: 20px; letter-spacing: 1px; display: flex; align-items: center; gap: 8px; }
+.marca b { color: var(--accent); }
+.logo { font-size: 20px; font-family: initial; }
+.topo-acoes { display: flex; align-items: center; gap: 8px; }
+.icone { background: var(--card); border: 2px solid var(--line); border-radius: 10px; width: 38px; height: 38px; font-size: 18px; }
+.sync { font-size: 11px; color: var(--muted); }
+
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+.tela { display: none; }
+.tela.ativa { display: block; animation: entra .25s ease; }
+@keyframes entra { from { opacity: 0; transform: translateY(6px); } }
+
+.abas {
+  position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  background: var(--bg2); border-top: 2px solid var(--line);
+  padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
+}
+.aba { background: none; border: 0; padding: 6px 2px; font-size: 11px; font-weight: 800; color: var(--muted); display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 10px; }
+.aba span { font-size: 20px; }
+.aba.ativa { color: var(--accent); background: var(--card); }
+.fab {
+  position: fixed; right: 18px; bottom: calc(82px + env(safe-area-inset-bottom)); z-index: 11;
+  width: 58px; height: 58px; border-radius: 50%; border: 3px solid var(--ink);
+  background: var(--accent); color: var(--accent-ink); font-size: 30px; font-weight: 900; line-height: 1;
+  box-shadow: 0 4px 0 var(--ink);
+}
+.fab:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
+
+/* ---------- cartões ---------- */
+.cartao { background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 16px; margin-bottom: 14px; box-shadow: var(--shadow); }
+.secao { font-family: var(--pixel); font-weight: 700; font-size: 15px; letter-spacing: .5px; color: var(--muted); margin: 22px 0 10px; text-transform: uppercase; }
+.linha-titulo { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.linha-titulo .secao { margin: 8px 0; }
+.muted { color: var(--muted); }
+.pixel { font-family: var(--pixel); }
+
+.treinador { display: grid; grid-template-columns: auto 1fr; gap: 14px; align-items: center; }
+.avatar { width: 64px; height: 64px; border-radius: 14px; background: var(--bg2); border: 2px solid var(--line); display: grid; place-items: center; font-size: 34px; }
+.treinador h3 { margin: 0; font-size: 18px; font-weight: 900; }
+.treinador .titulo { font-family: var(--pixel); font-weight: 700; font-size: 14px; color: var(--accent); margin: 4px 0 8px; }
+.stats { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stat { background: var(--bg2); border-radius: 12px; padding: 8px 10px; }
+.stat b { display: block; font-size: 16px; font-weight: 900; }
+.stat small { color: var(--muted); font-size: 11px; font-weight: 700; }
+
+.barra { height: 10px; background: var(--hp-bg); border-radius: 6px; overflow: hidden; border: 2px solid var(--line); }
+.barra i { display: block; height: 100%; background: var(--accent); border-radius: 3px; transition: width .6s ease; }
+.barra.xp i { background: linear-gradient(90deg, #4fb3ff, var(--accent)); }
+.barra.hp i { background: var(--good); }
+.barra.hp.medio i { background: var(--gold); }
+.barra.hp.baixo i { background: var(--bad); }
+.legenda { display: flex; justify-content: space-between; font-size: 11px; color: var(--muted); font-weight: 700; margin-top: 4px; }
+
+/* ---------- batalha ---------- */
+.batalha { position: relative; overflow: hidden; }
+.arena { display: grid; grid-template-columns: 1fr auto; gap: 12px; align-items: center; }
+.chefe-emoji { font-size: 64px; filter: drop-shadow(0 6px 0 rgba(0,0,0,.15)); animation: flutua 2.4s ease-in-out infinite; }
+.chefe-emoji.derrotado { animation: none; filter: grayscale(1) opacity(.5); transform: rotate(90deg); }
+@keyframes flutua { 50% { transform: translateY(-6px); } }
+.rotulo { font-family: var(--pixel); font-weight: 700; font-size: 13px; color: var(--muted); }
+.chefe-nome { font-weight: 900; font-size: 18px; margin: 4px 0 2px; }
+.fala { font-style: italic; color: var(--muted); font-size: 13px; margin-bottom: 10px; }
+.vitoria { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--good) 15%, transparent); color: var(--good); font-weight: 900; }
+.alerta { margin-top: 10px; padding: 8px 12px; border-radius: 10px; background: color-mix(in srgb, var(--gold) 18%, transparent); font-weight: 700; font-size: 13px; }
+
+.professor { display: grid; grid-template-columns: auto 1fr; gap: 12px; }
+.professor .avatar { width: 48px; height: 48px; font-size: 26px; }
+.balao p { margin: 0 0 6px; font-size: 14px; }
+.balao p:last-child { margin: 0; }
+
+/* ---------- missões ---------- */
+.missoes { display: grid; gap: 10px; }
+.missao { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 12px; }
+.missao .ico { font-size: 26px; }
+.missao b { display: block; font-size: 14px; }
+.missao small { color: var(--muted); font-weight: 700; }
+.missao.feita { opacity: .55; }
+.botao { background: var(--accent); color: var(--accent-ink); border: 2px solid var(--ink); border-radius: 10px; padding: 9px 14px; font-weight: 900; box-shadow: 0 3px 0 var(--ink); }
+.botao:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--ink); }
+.botao:disabled { opacity: .45; cursor: default; transform: none; box-shadow: 0 3px 0 var(--ink); }
+.botao.mini { padding: 6px 10px; font-size: 12px; }
+.botao.sec { background: var(--card); color: var(--ink); }
+.botao.perigo { background: var(--bad); color: #fff; }
+
+/* ---------- time ---------- */
+.resumo-time { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 12px; }
+.grade-time { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+@media (min-width: 620px) { .grade-time { grid-template-columns: repeat(3, 1fr); } }
+.criatura {
+  background: var(--card); border: 2px solid var(--line); border-radius: 16px; padding: 12px; text-align: left;
+  box-shadow: var(--shadow); position: relative; overflow: hidden;
+}
+.criatura::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 6px; background: var(--cor); }
+.criatura .sprite { height: 84px; display: grid; place-items: center; position: relative; }
+.forma { font-size: 44px; line-height: 1; position: relative; transition: transform .3s; }
+.forma.e1 { font-size: 54px; filter: drop-shadow(0 0 8px color-mix(in srgb, var(--cor) 70%, transparent)); }
+.forma.e2 { font-size: 62px; filter: drop-shadow(0 0 14px var(--cor)); }
+.forma.e2::after { content: "👑"; position: absolute; font-size: 22px; top: -14px; right: -10px; }
+.forma.ovo { font-size: 42px; filter: grayscale(.2); animation: balanca 3s ease-in-out infinite; }
+@keyframes balanca { 0%, 80%, 100% { transform: rotate(0); } 85% { transform: rotate(-10deg); } 90% { transform: rotate(10deg); } 95% { transform: rotate(-6deg); } }
+.forma.fome { animation: tremer 1.8s ease-in-out infinite; filter: saturate(.4); }
+@keyframes tremer { 50% { transform: translateY(2px) scale(.97); } }
+.criatura h4 { margin: 0; font-size: 15px; font-weight: 900; }
+.criatura .tipo { display: inline-block; font-size: 10px; font-weight: 900; padding: 2px 7px; border-radius: 6px; background: var(--cor); color: #1a1530; margin: 4px 0 6px; }
+.cab { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; margin-top: 4px; }
+.nv { font-family: var(--pixel); font-weight: 700; font-size: 13px; white-space: nowrap; }
+.criatura .saldo { font-weight: 900; font-size: 15px; }
+.criatura .legenda { margin-top: 2px; }
+.criatura .barra i { background: var(--cor); }
+.criatura.ovo-card .saldo { color: var(--muted); font-size: 12px; font-weight: 800; }
+
+.detalhe-topo { text-align: center; padding: 8px 0 4px; }
+.detalhe-topo .forma { font-size: 80px; }
+.detalhe-topo .forma.e1 { font-size: 92px; }
+.detalhe-topo .forma.e2 { font-size: 100px; }
+.detalhe-topo h3 { margin: 10px 0 0; font-size: 22px; font-weight: 900; }
+.evolucoes { display: flex; justify-content: center; align-items: center; gap: 8px; margin: 12px 0; font-size: 26px; }
+.evolucoes span.apagada { filter: grayscale(1) brightness(.2); opacity: .5; }
+.evolucoes small { font-size: 10px; color: var(--muted); font-weight: 800; }
+.acoes-grade { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-top: 14px; }
+.info-lista { display: grid; gap: 6px; margin-top: 12px; font-size: 14px; }
+.info-lista div { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px dashed var(--line); padding-bottom: 6px; }
+.info-lista span { color: var(--muted); font-weight: 700; }
+
+/* ---------- conquistas ---------- */
+.grade-insignias { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (min-width: 620px) { .grade-insignias { grid-template-columns: repeat(5, 1fr); } }
+.insignia { background: var(--card); border: 2px solid var(--line); border-radius: 14px; padding: 10px 6px; text-align: center; }
+.insignia .ico { font-size: 32px; display: block; }
+.insignia b { display: block; font-size: 12px; margin-top: 4px; }
+.insignia small { display: block; font-size: 10px; color: var(--muted); font-weight: 700; line-height: 1.3; margin-top: 2px; }
+.insignia.bloqueada .ico { filter: grayscale(1) brightness(.4); opacity: .4; }
+.insignia.bloqueada b { color: var(--muted); }
+.insignia.ganha { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 10%, var(--card)); }
+
+.lista-chefes, .lista-movs { display: grid; gap: 8px; }
+.linha { display: grid; grid-template-columns: auto 1fr auto; gap: 10px; align-items: center; background: var(--card); border: 2px solid var(--line); border-radius: 12px; padding: 10px 12px; font-size: 14px; }
+.linha .ico { font-size: 24px; }
+.linha small { display: block; color: var(--muted); font-weight: 700; font-size: 12px; }
+.linha .valor { font-weight: 900; text-align: right; }
+.pos { color: var(--good); }
+.neg { color: var(--bad); }
+.del { background: none; border: 0; color: var(--muted); font-size: 16px; padding: 4px; margin-left: 6px; }
+.selo { font-family: var(--pixel); font-weight: 700; font-size: 12px; padding: 4px 6px; border-radius: 6px; }
+.selo.ok { background: color-mix(in srgb, var(--good) 20%, transparent); color: var(--good); }
+.selo.no { background: color-mix(in srgb, var(--bad) 18%, transparent); color: var(--bad); }
+.selo.and { background: var(--bg2); color: var(--muted); }
+
+.tabela-meses { overflow-x: auto; background: var(--card); border: 2px solid var(--line); border-radius: 14px; }
+.tabela-meses table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.tabela-meses th, .tabela-meses td { padding: 9px 10px; text-align: right; border-bottom: 1px solid var(--line); white-space: nowrap; }
+.tabela-meses th:first-child, .tabela-meses td:first-child { text-align: left; }
+.tabela-meses th { font-size: 11px; color: var(--muted); }
+.vazio { text-align: center; color: var(--muted); padding: 24px 12px; font-weight: 700; }
+
+/* ---------- modal ---------- */
+.modal { position: fixed; inset: 0; z-index: 30; display: grid; align-items: end; justify-items: center; }
+@media (min-width: 620px) { .modal { align-items: center; } }
+.modal[hidden] { display: none; }
+.modal-fundo { position: absolute; inset: 0; background: rgba(10, 8, 25, .55); }
+.modal-caixa {
+  position: relative; background: var(--card); width: 100%; max-width: 520px; max-height: 92vh; overflow: auto;
+  border-radius: 20px 20px 0 0; border: 2px solid var(--line); padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+  animation: sobe .22s ease;
+}
+@media (min-width: 620px) { .modal-caixa { border-radius: 20px; } }
+@keyframes sobe { from { transform: translateY(30px); opacity: 0; } }
+.fechar { position: absolute; top: 10px; right: 10px; background: var(--bg2); border: 0; width: 34px; height: 34px; border-radius: 50%; font-weight: 900; }
+.modal h3 { margin: 0 0 14px; font-size: 19px; font-weight: 900; padding-right: 36px; }
+.campo { display: block; margin-bottom: 12px; }
+.campo > span { display: block; font-size: 12px; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
+.campo input, .campo select { width: 100%; padding: 11px 12px; border: 2px solid var(--line); border-radius: 10px; background: var(--bg); font-weight: 700; }
+.campo input:focus, .campo select:focus { outline: none; border-color: var(--accent); }
+.campo small { display: block; color: var(--muted); font-size: 11px; margin-top: 3px; }
+.duas { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px; }
+.seg button { border: 2px solid var(--line); background: var(--bg); border-radius: 10px; padding: 8px 2px; font-size: 12px; font-weight: 800; }
+.seg button.on { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 14%, var(--bg)); color: var(--accent); }
+.escolha-pilar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 12px; }
+.escolha-pilar button { border: 2px solid var(--line); background: var(--bg); border-radius: 12px; padding: 8px 4px; font-size: 11px; font-weight: 800; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.escolha-pilar button span { font-size: 24px; }
+.escolha-pilar button.on { border-color: var(--cor); background: color-mix(in srgb, var(--cor) 18%, var(--bg)); }
+.previa { background: var(--bg2); border-radius: 12px; padding: 10px 12px; font-size: 13px; font-weight: 700; margin-bottom: 12px; min-height: 20px; }
+.rodape-botoes { display: flex; gap: 8px; justify-content: flex-end; margin-top: 6px; flex-wrap: wrap; }
+.aviso-legal { font-size: 11px; color: var(--muted); margin-top: 16px; line-height: 1.4; }
+
+/* ---------- eventos (evolução, chocar, vitória) ---------- */
+.evento { position: fixed; inset: 0; z-index: 40; display: grid; place-items: center; background: rgba(8, 6, 22, .88); color: #fff; text-align: center; padding: 24px; }
+.evento[hidden] { display: none; }
+.evento .palco { position: relative; width: 220px; height: 220px; display: grid; place-items: center; }
+.evento .raios { position: absolute; inset: 0; border-radius: 50%; background: conic-gradient(from 0deg, transparent 0 10deg, rgba(255,255,255,.18) 10deg 20deg, transparent 20deg 40deg, rgba(255,255,255,.18) 40deg 50deg, transparent 50deg 70deg, rgba(255,255,255,.18) 70deg 80deg, transparent 80deg 100deg, rgba(255,255,255,.18) 100deg 110deg, transparent 110deg 130deg, rgba(255,255,255,.18) 130deg 140deg, transparent 140deg 160deg, rgba(255,255,255,.18) 160deg 170deg, transparent 170deg 190deg, rgba(255,255,255,.18) 190deg 200deg, transparent 200deg 220deg, rgba(255,255,255,.18) 220deg 230deg, transparent 230deg 250deg, rgba(255,255,255,.18) 250deg 260deg, transparent 260deg 280deg, rgba(255,255,255,.18) 280deg 290deg, transparent 290deg 310deg, rgba(255,255,255,.18) 310deg 320deg, transparent 320deg 340deg, rgba(255,255,255,.18) 340deg 350deg, transparent 350deg); animation: gira 6s linear infinite; }
+@keyframes gira { to { transform: rotate(360deg); } }
+.evento .bicho { font-size: 110px; position: relative; }
+.evento .bicho.piscando { animation: pisca .18s steps(2) infinite; }
+@keyframes pisca { 50% { filter: brightness(0) invert(1); } }
+.evento .bicho.surge { animation: surge .6s cubic-bezier(.2, 1.6, .4, 1); }
+@keyframes surge { from { transform: scale(.2); opacity: 0; } }
+.evento h2 { font-family: var(--pixel); font-weight: 700; font-size: 22px; line-height: 1.6; margin: 18px 0 6px; }
+.evento p { margin: 0 0 18px; color: #d8d2ff; }
+.confete { position: fixed; top: -20px; width: 8px; height: 14px; z-index: 41; animation: cai linear forwards; pointer-events: none; }
+@keyframes cai { to { transform: translateY(110vh) rotate(720deg); } }
+
+.toasts { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 50; display: grid; gap: 8px; width: min(92vw, 420px); pointer-events: none; }
+.toast { background: var(--ink); color: var(--bg); border-radius: 12px; padding: 10px 14px; font-weight: 800; font-size: 14px; display: flex; gap: 10px; align-items: center; box-shadow: 0 6px 20px rgba(0,0,0,.25); animation: toast 3.2s ease forwards; }
+.toast span { font-size: 22px; }
+@keyframes toast { 0% { opacity: 0; transform: translateY(-10px); } 10%, 85% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-10px); } }
+
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; } }
+.pergunta { z-index: 60; }
+.pergunta .modal-caixa h3 { padding-right: 0; font-size: 17px; }
+
+</style>
+</head>
+<body>
+  <header class="topo">
+    <div class="marca"><span class="logo">🐢</span> UPA<b>GRANA</b></div>
+    <div class="topo-acoes">
+      <span class="sync" id="sync" title="Sincronização"></span>
+      <button class="icone" id="btn-config" aria-label="Configurações">⚙️</button>
+    </div>
+  </header>
+
+  <main>
+    <!-- INÍCIO -->
+    <section class="tela ativa" id="tela-inicio">
+      <div class="cartao treinador" id="card-treinador"></div>
+      <div class="cartao batalha" id="card-chefe"></div>
+      <div class="cartao professor" id="card-professor"></div>
+      <h2 class="secao">Missões da semana</h2>
+      <div id="lista-missoes" class="missoes"></div>
+    </section>
+
+    <!-- TIME -->
+    <section class="tela" id="tela-time">
+      <div class="linha-titulo">
+        <h2 class="secao">Seu time</h2>
+        <button class="botao mini" id="btn-editar-time">Trocar criaturas</button>
+      </div>
+      <div class="resumo-time" id="resumo-time"></div>
+      <div class="grade-time" id="grade-time"></div>
+    </section>
+
+    <!-- CONQUISTAS -->
+    <section class="tela" id="tela-conquistas">
+      <h2 class="secao">Insígnias</h2>
+      <div class="grade-insignias" id="grade-insignias"></div>
+      <h2 class="secao">Arena dos chefes</h2>
+      <div class="lista-chefes" id="lista-chefes"></div>
+    </section>
+
+    <!-- DIÁRIO -->
+    <section class="tela" id="tela-diario">
+      <h2 class="secao">Resumo por mês</h2>
+      <div class="tabela-meses" id="tabela-meses"></div>
+      <h2 class="secao">Diário de bordo</h2>
+      <div class="lista-movs" id="lista-movs"></div>
+    </section>
+  </main>
+
+  <button class="fab" id="fab" aria-label="Novo aporte">＋</button>
+
+  <nav class="abas">
+    <button class="aba ativa" data-tela="inicio"><span>🏠</span>Início</button>
+    <button class="aba" data-tela="time"><span>🎒</span>Time</button>
+    <button class="aba" data-tela="conquistas"><span>🏅</span>Conquistas</button>
+    <button class="aba" data-tela="diario"><span>📜</span>Diário</button>
+  </nav>
+
+  <div class="modal" id="modal" hidden>
+    <div class="modal-fundo" data-fechar></div>
+    <div class="modal-caixa" role="dialog" aria-modal="true">
+      <button class="fechar" data-fechar aria-label="Fechar">✕</button>
+      <div id="modal-conteudo"></div>
+    </div>
+  </div>
+
+  <div class="evento" id="evento" hidden></div>
+  <div class="toasts" id="toasts"></div>
+
+  <script>globalThis.UPA_SEM_SERVIDOR = true;</script>
+<script type="module">
+const R = (() => {
+// Upa Grana — regras do jogo (puro, sem DOM: roda no navegador e nos testes do Node)
+
+// ---------- Criaturas (uma por pilar de investimento) ----------
+const ESPECIES = {
+  reserva:     { pilar: "Reserva de emergência", tipo: "Escudo",  cor: "#4f8cff", formas: ["🐢", "🐢", "🐢"], nomes: ["Cascudo", "Casco-Forte", "Muralha Ancestral"], dica: "Dinheiro com liquidez diária para imprevistos." },
+  rendafixa:   { pilar: "Renda fixa",            tipo: "Juros",   cor: "#22c3a6", formas: ["🦫", "🦫", "🦫"], nomes: ["Castorzinho", "Castor Construtor", "Castor Barragem"], dica: "Tesouro, CDB, LCI/LCA: constrói devagar e sempre." },
+  acoes:       { pilar: "Ações",                 tipo: "Fogo",    cor: "#ff7a3d", formas: ["🐮", "🐃", "🐂"], nomes: ["Bezerrim", "Novilho Bravo", "Touro Dourado"], dica: "Sócio de empresas: oscila, mas cresce no longo prazo." },
+  fiis:        { pilar: "Fundos imobiliários",   tipo: "Renda",   cor: "#f5c518", formas: ["🐛", "🐝", "🐝"], nomes: ["Larvinha", "Operária", "Rainha da Colmeia"], dica: "Imóveis em cotas que pagam 'mel' (rendimento) todo mês." },
+  exterior:    { pilar: "Exterior",              tipo: "Vento",   cor: "#a070ff", formas: ["🐥", "🦅", "🦅"], nomes: ["Filhote Errante", "Águia Viajante", "Águia Global"], dica: "Dólar e mercados de fora: protege contra riscos do Brasil." },
+  previdencia: { pilar: "Longo prazo / Previdência", tipo: "Natureza", cor: "#5cc65c", formas: ["🌱", "🌿", "🌳"], nomes: ["Brotinho", "Árvore Sábia", "Carvalho Milenar"], dica: "O que você planta hoje para colher na aposentadoria." },
+  cripto:      { pilar: "Cripto",                tipo: "Caos",    cor: "#ff5fa2", formas: ["🦎", "🐲", "🐉"], nomes: ["Lagartix", "Dragão Volátil", "Dragão Lendário"], dica: "Alto risco: mantenha uma fatia pequena." },
+  sonhos:      { pilar: "Metas e sonhos",        tipo: "Sonho",   cor: "#ff9ad5", formas: ["🐴", "🦄", "🦄"], nomes: ["Potrinho", "Unicórnio", "Unicórnio Alado"], dica: "Viagem, carro, casa: metas com data marcada." }
+};
+const TIME_PADRAO = ["reserva", "rendafixa", "acoes", "fiis", "exterior", "previdencia"];
+const TAMANHO_TIME = 6;
+
+// ---------- Nível da criatura: cresce com o saldo do pilar ----------
+// Nível L exige saldo de R$ 10 × L²  →  R$ 1 mil = nv 10 · R$ 10 mil = nv 31 · R$ 100 mil = nv 100
+const EVOLUCOES = [16, 36]; // nv 16 ≈ R$ 2.560 · nv 36 ≈ R$ 12.960
+const NIVEL_MAX = 100;
+const saldoParaNivel = (n) => 10 * n * n;
+function nivelPorSaldo(saldo) {
+  if (!(saldo > 0)) return 0; // 0 = ainda é ovo
+  return Math.max(1, Math.min(NIVEL_MAX, Math.floor(Math.sqrt(saldo / 10))));
+}
+const estagioPorNivel = (n) => (n <= 0 ? -1 : n >= EVOLUCOES[1] ? 2 : n >= EVOLUCOES[0] ? 1 : 0);
+
+// ---------- Datas ----------
+const pad = (n) => String(n).padStart(2, "0");
+const hojeISO = (d = new Date()) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+const mesDe = (dataISO) => dataISO.slice(0, 7);
+function somarMes(mes, delta) {
+  const [a, m] = mes.split("-").map(Number);
+  const d = new Date(a, m - 1 + delta, 1);
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}`;
+}
+function mesesEntre(inicio, fim) { // inclusivo
+  const out = [];
+  for (let m = inicio; m <= fim; m = somarMes(m, 1)) out.push(m);
+  return out;
+}
+function semanaISO(dataISO) {
+  const d = new Date(dataISO + "T12:00:00");
+  const dia = (d.getDay() + 6) % 7;
+  d.setDate(d.getDate() - dia + 3);
+  const primeira = new Date(d.getFullYear(), 0, 4);
+  const n = 1 + Math.round(((d - primeira) / 86400000 - 3 + ((primeira.getDay() + 6) % 7)) / 7);
+  return `${d.getFullYear()}-W${pad(n)}`;
+}
+function inicioSemana(dataISO) {
+  const d = new Date(dataISO + "T12:00:00");
+  d.setDate(d.getDate() - ((d.getDay() + 6) % 7));
+  return hojeISO(d);
+}
+const diasEntre = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 86400000);
+
+// ---------- Estado ----------
+function estadoInicial(hoje = hojeISO()) {
+  return {
+    versao: 1,
+    perfil: { nome: "", renda: 0, metaPct: 20, custoVida: 0, inicio: mesDe(hoje) },
+    time: [...TIME_PADRAO],
+    movs: [],          // { id, data, tipo: aporte|resgate|rendimento|ajuste, pilar, valor, nota }
+    rendaMes: {},      // { "2026-11": 5200 } — renda real do mês (senão usa perfil.renda)
+    missoes: {},       // { "2026-W48": ["id", ...] } — missões já resgatadas
+    insignias: {},     // { id: "2026-11-28" }
+    atualizadoEm: null
+  };
+}
+
+const efeitoNoSaldo = (m) => (m.tipo === "resgate" ? -m.valor : m.valor); // ajuste pode ser negativo
+function saldos(estado) {
+  const s = {};
+  for (const id of Object.keys(ESPECIES)) s[id] = 0;
+  for (const m of estado.movs) s[m.pilar] = (s[m.pilar] || 0) + efeitoNoSaldo(m);
+  for (const id in s) s[id] = Math.max(0, Math.round(s[id] * 100) / 100);
+  return s;
+}
+const patrimonio = (estado) => Object.values(saldos(estado)).reduce((a, b) => a + b, 0);
+const rendaDoMes = (estado, mes) => Number(estado.rendaMes?.[mes] ?? estado.perfil.renda) || 0;
+
+// Dinheiro novo guardado no mês (aportes − resgates). Rendimento e valorização não contam: é esforço seu.
+function aporteLiquidoMes(estado, mes) {
+  let t = 0;
+  for (const m of estado.movs) {
+    if (mesDe(m.data) !== mes) continue;
+    if (m.tipo === "aporte") t += m.valor;
+    if (m.tipo === "resgate") t -= m.valor;
+  }
+  return t;
+}
+const taxaPoupanca = (estado, mes) => {
+  const r = rendaDoMes(estado, mes);
+  return r > 0 ? aporteLiquidoMes(estado, mes) / r : 0;
+};
+
+// ---------- Chefe do mês ----------
+const CHEFES = [
+  { nome: "Gastão Impulsivo", emoji: "👹", fala: "Compra agora, pensa depois!" },
+  { nome: "Dona Fatura", emoji: "🧾", fala: "Parcelei tudo em 12x sem você ver." },
+  { nome: "Sr. Delivery", emoji: "🛵", fala: "Mais um lanchinho não faz mal..." },
+  { nome: "Juros Rotativos", emoji: "🐍", fala: "Pague só o mínimo, eu cuido do resto." },
+  { nome: "Inflacionix", emoji: "🎈", fala: "Vou derreter seu dinheiro parado." },
+  { nome: "Assinaturas Fantasmas", emoji: "👻", fala: "Você nem lembra que paga a gente." },
+  { nome: "Rei do Cartão", emoji: "💳", fala: "Limite é sugestão!" },
+  { nome: "Feira das Promoções", emoji: "🏷️", fala: "50% off em coisa que você não precisa!" },
+  { nome: "Preguiçoso do Amanhã", emoji: "🦥", fala: "Investe mês que vem..." },
+  { nome: "Tentação do Shopping", emoji: "🛍️", fala: "Você merece. De novo." },
+  { nome: "Boleto Surpresa", emoji: "📮", fala: "Lembra de mim? Vence hoje." },
+  { nome: "Gigante Consumista", emoji: "🦍", fala: "Quanto mais coisas, mais feliz!" }
+];
+const CHEFES_ESPECIAIS = {
+  "01": { nome: "Hidra do IPVA & IPTU", emoji: "🐉", fala: "Janeiro é meu! Três cabeças, três boletos." },
+  "11": { nome: "Black Friday Sombria", emoji: "🖤", fala: "Só hoje! (e amanhã, e depois...)" },
+  "12": { nome: "Papai Gastel", emoji: "🎅", fala: "Ho ho ho! Presente pra todo mundo no cartão!" }
+};
+function chefeDoMes(estado, mes) {
+  const [a, m] = mes.split("-").map(Number);
+  const base = CHEFES_ESPECIAIS[mes.slice(5)] || CHEFES[(a * 12 + m) % CHEFES.length];
+  const hpMax = Math.round(rendaDoMes(estado, mes) * (estado.perfil.metaPct || 0) / 100);
+  const dano = Math.max(0, aporteLiquidoMes(estado, mes));
+  return { ...base, mes, hpMax, dano, hp: Math.max(0, hpMax - dano), derrotado: hpMax > 0 && dano >= hpMax, critico: hpMax > 0 && dano >= hpMax * 1.5 };
+}
+
+// Histórico de chefes e sequência (streak) de meses vencidos
+function historicoChefes(estado, hoje = hojeISO()) {
+  const atual = mesDe(hoje);
+  const inicio = estado.perfil.inicio || atual;
+  return mesesEntre(inicio, atual).map((mes) => ({ ...chefeDoMes(estado, mes), emAndamento: mes === atual }));
+}
+// Sequência antes do mês (meses fechados seguidos vencidos). O mês atual entra se já foi vencido.
+function sequenciaAte(hist, idx) {
+  let s = 0;
+  for (let i = idx - 1; i >= 0; i--) { if (hist[i].derrotado) s++; else break; }
+  return s;
+}
+function sequenciaAtual(estado, hoje = hojeISO()) {
+  const h = historicoChefes(estado, hoje);
+  if (!h.length) return 0;
+  const ult = h.length - 1;
+  return sequenciaAte(h, ult) + (h[ult].derrotado ? 1 : 0);
+}
+const multiplicador = (seq) => Math.min(2, 1 + 0.1 * seq);
+
+// ---------- Missões semanais ----------
+const MISSOES = [
+  { id: "dois_aportes", auto: true, xp: 120, titulo: "Faça 2 aportes nesta semana", icone: "⚡" },
+  { id: "pilar_fraco", auto: true, xp: 150, titulo: "Aporte na criatura de menor nível do time", icone: "🩹" },
+  { id: "rendimento", auto: true, xp: 80, titulo: "Registre um rendimento recebido (juros, dividendos, aluguéis)", icone: "🍯" },
+  { id: "quarto_meta", auto: true, xp: 150, titulo: "Guarde 1/4 da meta do mês nesta semana", icone: "🎯" },
+  { id: "atualiza_saldo", auto: true, xp: 60, titulo: "Atualize o saldo real de um pilar (valorização)", icone: "🔄" },
+  { id: "assinaturas", auto: false, xp: 100, titulo: "Revise suas assinaturas e cancele uma que não usa", icone: "👻" },
+  { id: "sem_impulso", auto: false, xp: 100, titulo: "Passe 3 dias seguidos sem compras por impulso", icone: "🧘" },
+  { id: "cozinhar", auto: false, xp: 80, titulo: "Troque 2 deliveries por comida feita em casa", icone: "🍳" },
+  { id: "estudar", auto: false, xp: 80, titulo: "Estude 15 min sobre um investimento que você não conhece", icone: "📚" },
+  { id: "fatura", auto: false, xp: 90, titulo: "Confira a fatura do cartão linha por linha", icone: "🔍" },
+  { id: "vender_parado", auto: false, xp: 120, titulo: "Venda algo parado em casa e invista o valor", icone: "📦" },
+  { id: "taxas", auto: false, xp: 90, titulo: "Compare as taxas da sua corretora/banco com outra", icone: "⚖️" }
+];
+function hash(str) { let h = 2166136261; for (const c of str) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); } return h >>> 0; }
+function missoesDaSemana(semana) {
+  const autos = MISSOES.filter((m) => m.auto), manuais = MISSOES.filter((m) => !m.auto);
+  const h = hash(semana);
+  const a1 = autos[h % autos.length], a2 = autos[(h + 1 + (h >>> 8) % (autos.length - 1)) % autos.length];
+  const man = manuais[(h >>> 4) % manuais.length];
+  return [a1, a2 === a1 ? autos[(autos.indexOf(a1) + 1) % autos.length] : a2, man];
+}
+function progressoMissao(estado, missao, hoje = hojeISO()) {
+  if (!missao.auto) return { feito: true, texto: "Marque quando cumprir" };
+  const ini = inicioSemana(hoje);
+  const daSemana = estado.movs.filter((m) => m.data >= ini && m.data <= hoje);
+  const aportes = daSemana.filter((m) => m.tipo === "aporte");
+  switch (missao.id) {
+    case "dois_aportes": return { feito: aportes.length >= 2, texto: `${Math.min(2, aportes.length)}/2 aportes` };
+    case "rendimento": return { feito: daSemana.some((m) => m.tipo === "rendimento"), texto: daSemana.some((m) => m.tipo === "rendimento") ? "Registrado" : "Nenhum ainda" };
+    case "atualiza_saldo": return { feito: daSemana.some((m) => m.tipo === "ajuste"), texto: daSemana.some((m) => m.tipo === "ajuste") ? "Atualizado" : "Nenhum ainda" };
+    case "quarto_meta": {
+      const alvo = rendaDoMes(estado, mesDe(hoje)) * (estado.perfil.metaPct || 0) / 100 / 4;
+      const tot = aportes.reduce((a, m) => a + m.valor, 0);
+      return { feito: alvo > 0 && tot >= alvo, texto: `${brl(tot)} de ${brl(alvo)}` };
+    }
+    case "pilar_fraco": {
+      const s = saldosNoDia(estado, ini);
+      const fraco = [...estado.time].sort((a, b) => (s[a] || 0) - (s[b] || 0))[0];
+      const ok = aportes.some((m) => m.pilar === fraco);
+      return { feito: ok, texto: `Alvo: ${ESPECIES[fraco]?.nomes[0] || fraco}`, alvo: fraco };
+    }
+  }
+  return { feito: false, texto: "" };
+}
+function saldosNoDia(estado, dataISO) { // saldos antes do dia (para a missão não mudar de alvo no meio da semana)
+  return saldos({ ...estado, movs: estado.movs.filter((m) => m.data < dataISO) });
+}
+
+// ---------- Insígnias ----------
+const INSIGNIAS = [
+  { id: "primeiro_aporte", icone: "🥚", nome: "Chocadeira", desc: "Faça seu primeiro aporte e choque um ovo", xp: 200 },
+  { id: "mil", icone: "🪙", nome: "Primeiro Milhar", desc: "Patrimônio de R$ 1.000", xp: 300 },
+  { id: "reserva3", icone: "🛡️", nome: "Escudo de Bronze", desc: "Reserva cobre 3 meses do custo de vida", xp: 500 },
+  { id: "primeira_evolucao", icone: "✨", nome: "Metamorfose", desc: "Evolua uma criatura pela primeira vez", xp: 400 },
+  { id: "chefe", icone: "⚔️", nome: "Caçador de Chefes", desc: "Derrote um chefe do mês", xp: 300 },
+  { id: "critico", icone: "💥", nome: "Golpe Crítico", desc: "Guarde 150% da meta em um mês", xp: 500 },
+  { id: "time_completo", icone: "🎒", nome: "Time Completo", desc: "Todas as 6 criaturas do time chocadas", xp: 600 },
+  { id: "reserva6", icone: "🏰", nome: "Escudo de Ouro", desc: "Reserva cobre 6 meses do custo de vida", xp: 800 },
+  { id: "dez_mil", icone: "💎", nome: "Cinco Dígitos", desc: "Patrimônio de R$ 10.000", xp: 800 },
+  { id: "sequencia3", icone: "🔥", nome: "Em Chamas", desc: "3 chefes seguidos derrotados", xp: 700 },
+  { id: "taxa30", icone: "🚀", nome: "Foguete", desc: "Taxa de poupança de 30% ou mais em um mês", xp: 600 },
+  { id: "renda_passiva", icone: "🍯", nome: "Mel Passivo", desc: "Rendimentos de um mês pagam 10% do custo de vida", xp: 800 },
+  { id: "sequencia6", icone: "🌋", nome: "Vulcão", desc: "6 chefes seguidos derrotados", xp: 1200 },
+  { id: "forma_final", icone: "👑", nome: "Forma Final", desc: "Uma criatura chega ao último estágio", xp: 1000 },
+  { id: "cem_mil", icone: "🏆", nome: "Seis Dígitos", desc: "Patrimônio de R$ 100.000", xp: 2000 }
+];
+function insigniasConquistadas(estado, hoje = hojeISO()) {
+  const s = saldos(estado), pat = Object.values(s).reduce((a, b) => a + b, 0);
+  const hist = historicoChefes(estado, hoje);
+  const niveis = estado.time.map((id) => nivelPorSaldo(s[id]));
+  const custo = estado.perfil.custoVida || 0;
+  let maiorSeq = 0, seq = 0;
+  for (const h of hist) { seq = h.derrotado ? seq + 1 : (h.emAndamento ? seq : 0); maiorSeq = Math.max(maiorSeq, seq); }
+  const rendMes = {};
+  for (const m of estado.movs) if (m.tipo === "rendimento") rendMes[mesDe(m.data)] = (rendMes[mesDe(m.data)] || 0) + m.valor;
+  const ok = {
+    primeiro_aporte: estado.movs.some((m) => m.tipo === "aporte"),
+    mil: pat >= 1000,
+    reserva3: custo > 0 && s.reserva >= custo * 3,
+    reserva6: custo > 0 && s.reserva >= custo * 6,
+    primeira_evolucao: niveis.some((n) => n >= EVOLUCOES[0]),
+    forma_final: niveis.some((n) => n >= EVOLUCOES[1]),
+    chefe: hist.some((h) => h.derrotado),
+    critico: hist.some((h) => h.critico),
+    time_completo: estado.time.length === TAMANHO_TIME && niveis.every((n) => n > 0),
+    dez_mil: pat >= 10000,
+    cem_mil: pat >= 100000,
+    sequencia3: maiorSeq >= 3,
+    sequencia6: maiorSeq >= 6,
+    taxa30: hist.some((h) => rendaDoMes(estado, h.mes) > 0 && aporteLiquidoMes(estado, h.mes) / rendaDoMes(estado, h.mes) >= 0.3),
+    renda_passiva: custo > 0 && Object.values(rendMes).some((v) => v >= custo * 0.1)
+  };
+  return INSIGNIAS.filter((i) => ok[i.id]).map((i) => i.id);
+}
+
+// ---------- XP e nível do treinador ----------
+// Aporte: 1 XP a cada R$ 10 × multiplicador da sequência · Rendimento: 1 XP a cada R$ 20
+// Chefe vencido: 300 XP (+200 se crítico) · Missões e insígnias: XP próprio
+function xpTotal(estado, hoje = hojeISO()) {
+  const hist = historicoChefes(estado, hoje);
+  const idxMes = Object.fromEntries(hist.map((h, i) => [h.mes, i]));
+  let xp = 0;
+  for (const m of estado.movs) {
+    if (m.tipo === "aporte") {
+      const i = idxMes[mesDe(m.data)];
+      xp += (m.valor / 10) * multiplicador(i == null ? 0 : sequenciaAte(hist, i));
+    }
+    if (m.tipo === "rendimento") xp += m.valor / 20;
+  }
+  for (const h of hist) if (h.derrotado) xp += 300 + (h.critico ? 200 : 0);
+  for (const [sem, ids] of Object.entries(estado.missoes || {})) {
+    for (const id of ids) xp += MISSOES.find((m) => m.id === id)?.xp || 0;
+  }
+  for (const id of Object.keys(estado.insignias || {})) xp += INSIGNIAS.find((i) => i.id === id)?.xp || 0;
+  return Math.round(xp);
+}
+const xpParaNivelTreinador = (n) => 25 * n * n;
+const nivelTreinador = (xp) => Math.max(1, Math.floor(Math.sqrt(xp / 25)));
+function tituloTreinador(n) {
+  if (n >= 40) return "Lenda do Patrimônio";
+  if (n >= 30) return "Mestre Investidor";
+  if (n >= 20) return "Estrategista";
+  if (n >= 15) return "Investidor";
+  if (n >= 10) return "Poupador";
+  if (n >= 5) return "Aprendiz";
+  return "Novato";
+}
+
+// ---------- Energia: criatura sem aporte há muito tempo fica com fome ----------
+function energia(estado, pilar, hoje = hojeISO()) {
+  const datas = estado.movs.filter((m) => m.pilar === pilar && (m.tipo === "aporte" || m.tipo === "rendimento")).map((m) => m.data).sort();
+  if (!datas.length) return null;
+  const dias = diasEntre(datas[datas.length - 1], hoje);
+  const pct = dias <= 30 ? 100 : Math.max(0, Math.round(100 - ((dias - 30) / 60) * 100));
+  return { pct, dias };
+}
+
+// ---------- Projeção: em quanto tempo evolui no ritmo atual ----------
+function ritmoMensal(estado, pilar, hoje = hojeISO()) {
+  const atual = mesDe(hoje);
+  const meses = [somarMes(atual, -3), somarMes(atual, -2), somarMes(atual, -1)];
+  const inicio = estado.perfil.inicio || atual;
+  const validos = meses.filter((m) => m >= inicio);
+  const consider = validos.length ? validos : [atual];
+  let t = 0;
+  for (const m of estado.movs) if (m.pilar === pilar && consider.includes(mesDe(m.data))) t += efeitoNoSaldo(m.tipo === "ajuste" ? { ...m, valor: 0 } : m);
+  return t / consider.length;
+}
+function projecaoEvolucao(estado, pilar, hoje = hojeISO()) {
+  const s = saldos(estado)[pilar] || 0;
+  const n = nivelPorSaldo(s);
+  const alvoNivel = EVOLUCOES.find((e) => e > n);
+  if (!alvoNivel) return null;
+  const falta = saldoParaNivel(alvoNivel) - s;
+  const ritmo = ritmoMensal(estado, pilar, hoje);
+  return { alvoNivel, falta, ritmo, meses: ritmo > 0 ? Math.ceil(falta / ritmo) : null };
+}
+
+// ---------- Dicas do Professor (regras simples, não é recomendação de investimento) ----------
+function dicasProfessor(estado, hoje = hojeISO()) {
+  const s = saldos(estado), p = estado.perfil, dicas = [];
+  const custo = p.custoVida || 0;
+  if (!p.renda) dicas.push("Configure sua renda mensal em ⚙️ para eu calcular o chefe do mês.");
+  if (custo > 0 && s.reserva < custo * 6 && estado.time.includes("reserva")) {
+    const meses = (s.reserva / custo).toLocaleString("pt-BR", { maximumFractionDigits: 1 });
+    dicas.push(`Seu ${nomeAtual("reserva", s.reserva)} cobre ${meses} meses. Antes de arriscar, leve a reserva a 6 meses (${brl(custo * 6)}).`);
+  }
+  const ch = chefeDoMes(estado, mesDe(hoje));
+  if (ch.hpMax > 0 && !ch.derrotado) {
+    const [a, m] = mesDe(hoje).split("-").map(Number);
+    const diasRest = new Date(a, m, 0).getDate() - Number(hoje.slice(8));
+    dicas.push(`Faltam ${brl(ch.hp)} para derrotar ${ch.nome} — ${diasRest} dia(s) até o fim do mês.`);
+  }
+  const famintas = estado.time.filter((id) => { const e = energia(estado, id, hoje); return e && e.pct < 50; });
+  if (famintas.length) dicas.push(`${famintas.map((id) => nomeAtual(id, s[id])).join(", ")} está(ão) com fome: sem aporte há mais de 2 meses.`);
+  const ovos = estado.time.filter((id) => !(s[id] > 0));
+  if (ovos.length && ovos.length < estado.time.length) dicas.push(`Ainda há ${ovos.length} ovo(s) no time. Um aporte pequeno já choca e rende a insígnia Time Completo.`);
+  if (s.cripto > 0 && s.cripto > patrimonio(estado) * 0.1) dicas.push("O Dragão (cripto) passou de 10% do patrimônio. Ele é forte, mas imprevisível.");
+  if (!dicas.length) dicas.push("Tudo em ordem, treinador! Mantenha o ritmo: constância vale mais que aportes heroicos.");
+  return dicas;
+}
+function nomeAtual(id, saldo) {
+  const e = ESPECIES[id];
+  const est = estagioPorNivel(nivelPorSaldo(saldo));
+  return est < 0 ? `Ovo de ${e.nomes[0]}` : e.nomes[est];
+}
+
+const brl = (v) => (Number(v) || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: Math.abs(v) >= 1000 ? 0 : 2 });
+
+return { ESPECIES, TIME_PADRAO, TAMANHO_TIME, EVOLUCOES, NIVEL_MAX, saldoParaNivel, nivelPorSaldo, estagioPorNivel, hojeISO, mesDe, somarMes, mesesEntre, semanaISO, inicioSemana, estadoInicial, efeitoNoSaldo, saldos, patrimonio, rendaDoMes, aporteLiquidoMes, taxaPoupanca, CHEFES, CHEFES_ESPECIAIS, chefeDoMes, historicoChefes, sequenciaAte, sequenciaAtual, multiplicador, MISSOES, missoesDaSemana, progressoMissao, INSIGNIAS, insigniasConquistadas, xpTotal, xpParaNivelTreinador, nivelTreinador, tituloTreinador, energia, ritmoMensal, projecaoEvolucao, dicasProfessor, nomeAtual, brl };
+})();
+
+const { ESPECIES, brl } = R;
+const CHAVE = "upagrana:v1";
+const CHAVE_SENHA = "upagrana:senha";
+const $ = (s, el = document) => el.querySelector(s);
+const esc = (t) => String(t ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const hoje = () => R.hojeISO();
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const MESES = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+const nomeMes = (m) => `${MESES[Number(m.slice(5)) - 1]}/${m.slice(2, 4)}`;
+const dataBR = (d) => `${d.slice(8)}/${d.slice(5, 7)}/${d.slice(0, 4)}`;
+const pct = (v) => `${Math.round(v * 100)}%`;
+const lerNumero = (v) => {
+  if (typeof v === "number") return v;
+  const t = String(v || "").trim().replace(/[R$\s]/g, "");
+  return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t) || 0;
+};
+
+
+// Diálogo próprio (confirm/prompt do navegador ficam bloqueados em alguns lugares, como apps embutidos)
+function perguntar(texto, { campo = false, valor = "", ok = "Confirmar", perigo = false } = {}) {
+  return new Promise((resolve) => {
+    const d = document.createElement("div");
+    d.className = "modal pergunta";
+    d.innerHTML = `<div class="modal-fundo"></div><div class="modal-caixa" role="dialog" aria-modal="true">
+      <h3>${esc(texto)}</h3>
+      ${campo ? `<label class="campo"><input id="p-valor" inputmode="decimal" value="${esc(valor)}" autocomplete="off"></label>` : ""}
+      <div class="rodape-botoes"><button class="botao sec" data-r="nao">Cancelar</button><button class="botao ${perigo ? "perigo" : ""}" data-r="sim">${esc(ok)}</button></div></div>`;
+    document.body.appendChild(d);
+    const inp = d.querySelector("#p-valor");
+    (inp || d.querySelector('[data-r="sim"]')).focus();
+    const fim = (r) => { d.remove(); resolve(r); };
+    d.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-r]");
+      if (b) fim(b.dataset.r === "sim" ? (campo ? inp.value : true) : (campo ? null : false));
+      else if (ev.target.classList.contains("modal-fundo")) fim(campo ? null : false);
+    });
+    inp?.addEventListener("keydown", (ev) => { if (ev.key === "Enter") fim(inp.value); });
+  });
+}
+
+// ================= Estado e persistência =================
+let estado = carregarLocal();
+function carregarLocal() {
+  try {
+    const e = JSON.parse(localStorage.getItem(CHAVE));
+    if (e && e.perfil && Array.isArray(e.movs)) return { ...R.estadoInicial(), ...e };
+  } catch {}
+  return R.estadoInicial();
+}
+let timerSync = null;
+function salvar() {
+  estado.atualizadoEm = new Date().toISOString();
+  try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch {}
+  clearTimeout(timerSync);
+  timerSync = setTimeout(enviarServidor, 800);
+}
+
+let syncDisponivel = true;
+const senhaHeader = () => { try { return localStorage.getItem(CHAVE_SENHA) || ""; } catch { return ""; } };
+function marcarSync(txt, titulo = "") { const el = $("#sync"); el.textContent = txt; el.title = titulo; }
+async function chamarApi(metodo, corpo) {
+  const r = await fetch("/api/jornada/estado", {
+    method: metodo,
+    headers: { "Content-Type": "application/json", "x-jornada-senha": senhaHeader() },
+    body: corpo ? JSON.stringify(corpo) : undefined
+  });
+  if (r.status === 401) {
+    const s = await perguntar("Senha de sincronização do Upa Grana", { campo: true, ok: "Entrar" });
+    if (s) { try { localStorage.setItem(CHAVE_SENHA, s); } catch {} return chamarApi(metodo, corpo); }
+    throw new Error("sem senha");
+  }
+  if (!r.ok) throw new Error("http " + r.status);
+  return r.json();
+}
+async function baixarServidor() {
+  if (globalThis.UPA_SEM_SERVIDOR) return conectarNuvem();
+  try {
+    const { estado: remoto, persistente } = await chamarApi("GET");
+    if (remoto && (!estado.atualizadoEm || remoto.atualizadoEm > estado.atualizadoEm)) {
+      estado = { ...R.estadoInicial(), ...remoto };
+      try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch {}
+      render();
+    } else if (!remoto && estado.atualizadoEm) enviarServidor();
+    marcarSync(persistente ? "☁️ salvo" : "☁️ temporário", persistente ? "Sincronizado com o servidor" : "Servidor sem DATA_DIR: use Exportar backup de vez em quando");
+  } catch {
+    syncDisponivel = false;
+    marcarSync("📱 local", "Salvando só neste aparelho");
+  }
+}
+// Versão publicada no claude.ai: guarda o progresso no armazenamento privado do artefato (só você lê)
+let nuvem = null;
+async function conectarNuvem() {
+  syncDisponivel = false;
+  marcarSync("⏳", "Conectando...");
+  try {
+    const use = globalThis.claude?.use;
+    const [db, user] = use ? await Promise.all([use("db"), use("user")]) : [null, null];
+    const id = await user?.id();
+    if (!db || !id) throw new Error("indisponível");
+    const ref = db.collection("data/users/" + id).doc("upagrana");
+    const snap = await Promise.race([ref.get(), new Promise((_, rej) => setTimeout(() => rej(new Error("tempo")), 10000))]);
+    nuvem = ref;
+    const remoto = snap.exists ? snap.data()?.estado : null;
+    if (remoto && (!estado.atualizadoEm || remoto.atualizadoEm > estado.atualizadoEm)) {
+      estado = { ...R.estadoInicial(), ...remoto };
+      try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch {}
+      render();
+    } else if (estado.atualizadoEm && (!remoto || remoto.atualizadoEm < estado.atualizadoEm)) await gravarNuvem();
+    marcarSync("☁️ salvo", "Salvo na sua conta (privado)");
+  } catch {
+    nuvem = null;
+    marcarSync("📱 local", "Salvando só neste aparelho: exporte backups em ⚙️");
+  }
+}
+let gravando = null;
+async function gravarNuvem() {
+  if (!nuvem) return;
+  if (gravando) { await gravando.catch(() => {}); }
+  const copia = JSON.parse(JSON.stringify(estado));
+  gravando = nuvem.set({ estado: copia });
+  try { await gravando; marcarSync("☁️ salvo", "Salvo na sua conta (privado)"); }
+  catch (e) { marcarSync("⚠️ não salvou", "Erro ao salvar na conta (" + (e?.code || "?") + "); ficou neste aparelho. Exporte um backup."); }
+  finally { gravando = null; }
+}
+async function enviarServidor() {
+  if (nuvem) return gravarNuvem();
+  if (!syncDisponivel) return;
+  try { await chamarApi("PUT", { estado }); marcarSync("☁️ salvo"); }
+  catch { marcarSync("⚠️ offline", "Não consegui salvar no servidor; ficou salvo neste aparelho"); }
+}
+
+// ================= Snapshot para detectar eventos (subiu de nível, evoluiu...) =================
+function snapshot() {
+  const s = R.saldos(estado);
+  const xp = R.xpTotal(estado);
+  const niveis = Object.fromEntries(Object.keys(ESPECIES).map((id) => [id, R.nivelPorSaldo(s[id])]));
+  return { niveis, xp, nivelT: R.nivelTreinador(xp), chefe: R.chefeDoMes(estado, R.mesDe(hoje())).derrotado };
+}
+function compararEventos(antes) {
+  const depois = snapshot();
+  const fila = [];
+  for (const id of estado.time) {
+    const a = antes.niveis[id], d = depois.niveis[id];
+    if (d === a) continue;
+    const ea = R.estagioPorNivel(a), ed = R.estagioPorNivel(d);
+    if (ea === -1 && ed >= 0) fila.push({ tipo: "chocou", id, est: ed });
+    else if (ed > ea) fila.push({ tipo: "evoluiu", id, de: ea, para: ed });
+    else if (d > a) toast(ESPECIES[id].formas[Math.max(0, ed)], `${R.nomeAtual(id, R.saldoParaNivel(d))} subiu para o nível ${d}!`);
+    else toast("💢", `${R.nomeAtual(id, R.saldoParaNivel(Math.max(d, 1)))} caiu para o nível ${d}.`);
+  }
+  if (!antes.chefe && depois.chefe) {
+    const c = R.chefeDoMes(estado, R.mesDe(hoje()));
+    fila.push({ tipo: "chefe", chefe: c });
+  }
+  checarInsignias(fila);
+  const xpDepois = R.xpTotal(estado), nivelDepois = R.nivelTreinador(xpDepois);
+  if (xpDepois > antes.xp) toast("⭐", `+${xpDepois - antes.xp} XP`);
+  if (nivelDepois > antes.nivelT) fila.push({ tipo: "treinador", nivel: nivelDepois });
+  tocarFila(fila);
+}
+function checarInsignias(fila) {
+  const novas = R.insigniasConquistadas(estado).filter((id) => !estado.insignias[id]);
+  if (!novas.length) return;
+  for (const id of novas) {
+    estado.insignias[id] = hoje();
+    const ins = R.INSIGNIAS.find((i) => i.id === id);
+    fila.push({ tipo: "insignia", ins });
+  }
+  salvar();
+}
+
+// ================= Animações =================
+async function tocarFila(fila) {
+  render();
+  for (const ev of fila) await mostrarEvento(ev);
+  render();
+}
+function mostrarEvento(ev) {
+  return new Promise((resolve) => {
+    const box = $("#evento");
+    let html = "";
+    if (ev.tipo === "chocou") {
+      const e = ESPECIES[ev.id];
+      html = palco("🥚", "piscando") + `<h2>O ovo está chocando...</h2><p>&nbsp;</p>`;
+      setTimeout(() => {
+        box.innerHTML = palco(e.formas[ev.est], "surge") + `<h2>${esc(e.nomes[ev.est])} nasceu!</h2><p>Tipo ${esc(e.tipo)} · guardião de ${esc(e.pilar)}</p><button class="botao">Bem-vindo ao time!</button>`;
+        confete(); fecharCom(box, resolve);
+      }, 1600);
+    } else if (ev.tipo === "evoluiu") {
+      const e = ESPECIES[ev.id];
+      html = palco(e.formas[ev.de], "piscando") + `<h2>O quê? ${esc(e.nomes[ev.de])} está evoluindo!</h2><p>&nbsp;</p>`;
+      setTimeout(() => {
+        box.innerHTML = palco(e.formas[ev.para], "surge e" + ev.para) + `<h2>${esc(e.nomes[ev.de])} evoluiu para ${esc(e.nomes[ev.para])}!</h2><p>Seu pilar de ${esc(e.pilar.toLowerCase())} ficou mais forte.</p><button class="botao">Incrível!</button>`;
+        confete(); fecharCom(box, resolve);
+      }, 2200);
+    } else if (ev.tipo === "chefe") {
+      html = palco(ev.chefe.emoji, "surge") + `<h2>${esc(ev.chefe.nome)} foi derrotado!</h2><p>${ev.chefe.critico ? "GOLPE CRÍTICO! +500 XP" : "+300 XP"} · a sequência de vitórias aumenta seu multiplicador de XP</p><button class="botao">Vitória!</button>`;
+      setTimeout(confete, 100);
+    } else if (ev.tipo === "insignia") {
+      html = palco(ev.ins.icone, "surge") + `<h2>Insígnia ${esc(ev.ins.nome)}!</h2><p>${esc(ev.ins.desc)} · +${ev.ins.xp} XP</p><button class="botao">Guardar na mochila</button>`;
+    } else if (ev.tipo === "treinador") {
+      html = palco("🎖️", "surge") + `<h2>Treinador nível ${ev.nivel}!</h2><p>${esc(R.tituloTreinador(ev.nivel))}</p><button class="botao">Bora upar!</button>`;
+    }
+    box.innerHTML = html;
+    box.hidden = false;
+    if (ev.tipo !== "chocou" && ev.tipo !== "evoluiu") fecharCom(box, resolve);
+  });
+}
+const palco = (emoji, cls = "") => `<div><div class="palco" style="margin:auto"><div class="raios"></div><div class="bicho forma ${cls}">${emoji}</div></div></div>`;
+function fecharCom(box, resolve) {
+  const b = box.querySelector("button");
+  const fim = () => { box.hidden = true; resolve(); };
+  if (b) { b.onclick = fim; b.focus(); } else setTimeout(fim, 1500);
+}
+function confete() {
+  const cores = ["#ff5fa2", "#f5c518", "#4f8cff", "#22c3a6", "#a070ff", "#ff7a3d"];
+  for (let i = 0; i < 60; i++) {
+    const c = document.createElement("i");
+    c.className = "confete";
+    c.style.left = Math.random() * 100 + "vw";
+    c.style.background = cores[i % cores.length];
+    c.style.animationDuration = 1.6 + Math.random() * 1.8 + "s";
+    c.style.animationDelay = Math.random() * 0.4 + "s";
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 4000);
+  }
+}
+function toast(icone, texto) {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.innerHTML = `<span>${icone}</span>${esc(texto)}`;
+  $("#toasts").appendChild(t);
+  setTimeout(() => t.remove(), 3300);
+}
+
+// ================= Render =================
+function render() {
+  renderInicio();
+  renderTime();
+  renderConquistas();
+  renderDiario();
+}
+
+function spriteHTML(id, saldo, extra = "") {
+  const e = ESPECIES[id];
+  const n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
+  if (est < 0) return `<div class="forma ovo ${extra}">🥚</div>`;
+  const en = R.energia(estado, id);
+  return `<div class="forma e${est} ${en && en.pct < 50 ? "fome" : ""} ${extra}">${e.formas[est]}</div>`;
+}
+
+function renderInicio() {
+  const p = estado.perfil;
+  const xp = R.xpTotal(estado), nv = R.nivelTreinador(xp);
+  const xpA = R.xpParaNivelTreinador(nv), xpB = R.xpParaNivelTreinador(nv + 1);
+  const seq = R.sequenciaAtual(estado), mult = R.multiplicador(R.sequenciaAte(R.historicoChefes(estado), R.historicoChefes(estado).length - 1));
+  const mes = R.mesDe(hoje());
+  const pat = R.patrimonio(estado);
+  const insig = Object.keys(estado.insignias).length;
+  const lider = [...estado.time].sort((a, b) => R.saldos(estado)[b] - R.saldos(estado)[a])[0];
+  const sLider = R.saldos(estado)[lider] || 0;
+  const avatar = sLider > 0 ? ESPECIES[lider].formas[R.estagioPorNivel(R.nivelPorSaldo(sLider))] : "🧢";
+
+  $("#card-treinador").innerHTML = `
+    <div class="avatar">${avatar}</div>
+    <div>
+      <h3>${esc(p.nome || "Treinador")} <span class="pixel" style="font-size:15px">NV ${nv}</span></h3>
+      <div class="titulo">${esc(R.tituloTreinador(nv))}</div>
+      <div class="barra xp"><i style="width:${Math.min(100, ((xp - xpA) / (xpB - xpA)) * 100)}%"></i></div>
+      <div class="legenda"><span>${xp} XP</span><span>faltam ${xpB - xp} p/ nv ${nv + 1}</span></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><small>Patrimônio</small><b>${brl(pat)}</b></div>
+      <div class="stat"><small>Sequência</small><b>🔥 ${seq} ${seq === 1 ? "mês" : "meses"}</b></div>
+      <div class="stat"><small>Multiplicador</small><b>×${mult.toFixed(1)} XP</b></div>
+    </div>
+    <div class="legenda" style="grid-column:1/-1;margin:0"><span>🏅 ${insig}/${R.INSIGNIAS.length} insígnias</span><span>Taxa de poupança em ${nomeMes(mes)}: <b>${pct(R.taxaPoupanca(estado, mes))}</b> (meta ${p.metaPct}%)</span></div>`;
+
+  const c = R.chefeDoMes(estado, mes);
+  const hpPct = c.hpMax > 0 ? (c.hp / c.hpMax) * 100 : 100;
+  const [a, m] = mes.split("-").map(Number);
+  const diasRest = new Date(a, m, 0).getDate() - Number(hoje().slice(8));
+  $("#card-chefe").innerHTML = c.hpMax <= 0
+    ? `<div class="rotulo">CHEFE DO MÊS</div><p>Configure sua renda e a meta de poupança em ⚙️ para enfrentar o chefe do mês.</p><button class="botao" data-acao="config">Configurar</button>`
+    : `<div class="arena">
+        <div>
+          <div class="rotulo">CHEFE DE ${nomeMes(mes).toUpperCase()} · ${diasRest} DIA(S) RESTANTES</div>
+          <div class="chefe-nome">${esc(c.nome)}</div>
+          <div class="fala">“${esc(c.fala)}”</div>
+          <div class="barra hp ${hpPct < 25 ? "baixo" : hpPct < 55 ? "medio" : ""}"><i style="width:${hpPct}%"></i></div>
+          <div class="legenda"><span>HP ${brl(c.hp)} / ${brl(c.hpMax)}</span><span>dano: ${brl(c.dano)}</span></div>
+        </div>
+        <div class="chefe-emoji ${c.derrotado ? "derrotado" : ""}">${c.emoji}</div>
+      </div>
+      ${c.derrotado
+        ? `<div class="vitoria">🏆 Derrotado! ${c.critico ? "Golpe crítico (150% da meta)!" : `Chegue a ${brl(c.hpMax * 1.5)} para um golpe crítico.`}</div>`
+        : `<div class="alerta">Cada real aportado é dano. A meta é ${p.metaPct}% da renda (${brl(R.rendaDoMes(estado, mes))}).</div>`}`;
+
+  $("#card-professor").innerHTML = `<div class="avatar">🦉</div><div class="balao"><div class="rotulo" style="margin-bottom:6px">PROFESSORA CORUJA DIZ</div>${R.dicasProfessor(estado).map((d) => `<p>${esc(d)}</p>`).join("")}</div>`;
+
+  const sem = R.semanaISO(hoje());
+  const feitas = estado.missoes[sem] || [];
+  $("#lista-missoes").innerHTML = R.missoesDaSemana(sem).map((mi) => {
+    const pr = R.progressoMissao(estado, mi);
+    const ok = feitas.includes(mi.id);
+    return `<div class="missao ${ok ? "feita" : ""}">
+      <div class="ico">${mi.icone}</div>
+      <div><b>${esc(mi.titulo)}</b><small>${ok ? "✅ Concluída" : esc(pr.texto)} · +${mi.xp} XP</small></div>
+      ${ok ? "" : `<button class="botao mini" data-missao="${mi.id}" ${pr.feito ? "" : "disabled"}>${mi.auto ? "Resgatar" : "Cumpri!"}</button>`}
+    </div>`;
+  }).join("");
+}
+
+function renderTime() {
+  const s = R.saldos(estado);
+  const pat = R.patrimonio(estado);
+  const custo = estado.perfil.custoVida || 0;
+  const rendUlt = estado.movs.filter((m) => m.tipo === "rendimento" && m.data >= R.somarMes(R.mesDe(hoje()), -11) + "-01").reduce((a, m) => a + m.valor, 0) / 12;
+  $("#resumo-time").innerHTML = `
+    <div class="stat"><small>Patrimônio</small><b>${brl(pat)}</b></div>
+    <div class="stat"><small>Reserva cobre</small><b>${custo ? (s.reserva / custo).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " meses" : "—"}</b></div>
+    <div class="stat"><small>Renda passiva/mês</small><b>${brl(rendUlt)}</b></div>`;
+  $("#grade-time").innerHTML = estado.time.map((id) => {
+    const e = ESPECIES[id], saldo = s[id] || 0, n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
+    if (est < 0) return `<button class="criatura ovo-card" style="--cor:${e.cor}" data-criatura="${id}">
+      <div class="sprite">${spriteHTML(id, 0)}</div>
+      <h4>Ovo misterioso</h4><span class="tipo">${esc(e.tipo)}</span>
+      <div class="saldo">${esc(e.pilar)}<br>Faça um aporte para chocar</div></button>`;
+    const nA = R.saldoParaNivel(n), nB = R.saldoParaNivel(Math.min(R.NIVEL_MAX, n + 1));
+    const prog = n >= R.NIVEL_MAX ? 100 : ((saldo - nA) / (nB - nA)) * 100;
+    const en = R.energia(estado, id);
+    return `<button class="criatura" style="--cor:${e.cor}" data-criatura="${id}">
+      <div class="sprite">${spriteHTML(id, saldo)}</div>
+      <div class="cab"><h4>${esc(e.nomes[est])}</h4><span class="nv">NV ${n}</span></div>
+      <span class="tipo">${esc(e.tipo)}</span>
+      <div class="saldo">${brl(saldo)}</div>
+      <div class="barra"><i style="width:${prog}%"></i></div>
+      <div class="legenda"><span>${pat > 0 ? pct(saldo / pat) : "0%"} do total</span><span>${en ? (en.pct < 50 ? "😫 com fome" : en.pct < 100 ? "😐 " + en.pct + "%" : "😄 cheio") : ""}</span></div>
+    </button>`;
+  }).join("");
+}
+
+function renderConquistas() {
+  $("#grade-insignias").innerHTML = R.INSIGNIAS.map((i) => {
+    const d = estado.insignias[i.id];
+    return `<div class="insignia ${d ? "ganha" : "bloqueada"}" title="${esc(i.desc)}">
+      <span class="ico">${i.icone}</span><b>${esc(i.nome)}</b><small>${d ? "Ganha em " + dataBR(d) : esc(i.desc)}</small></div>`;
+  }).join("");
+  const hist = R.historicoChefes(estado).reverse();
+  $("#lista-chefes").innerHTML = hist.map((h) => `<div class="linha">
+    <div class="ico">${h.emoji}</div>
+    <div><b>${esc(h.nome)}</b><small>${nomeMes(h.mes)} · ${brl(h.dano)} de ${brl(h.hpMax)}</small></div>
+    <span class="selo ${h.derrotado ? "ok" : h.emAndamento ? "and" : "no"}">${h.derrotado ? (h.critico ? "CRÍTICO" : "VENCEU") : h.emAndamento ? "EM LUTA" : "FUGIU"}</span>
+  </div>`).join("") || `<div class="vazio">Nenhuma batalha ainda.</div>`;
+}
+
+function renderDiario() {
+  const hist = R.historicoChefes(estado).reverse();
+  const rend = (mes) => estado.movs.filter((m) => m.tipo === "rendimento" && R.mesDe(m.data) === mes).reduce((a, m) => a + m.valor, 0);
+  $("#tabela-meses").innerHTML = `<table><thead><tr><th>Mês</th><th>Renda</th><th>Guardado</th><th>Taxa</th><th>Rendimentos</th></tr></thead><tbody>${hist.map((h) => {
+    const r = R.rendaDoMes(estado, h.mes), g = R.aporteLiquidoMes(estado, h.mes);
+    return `<tr><td>${nomeMes(h.mes)}</td><td><button class="del" style="margin:0;color:inherit;font-weight:800;font-size:13px" data-renda-mes="${h.mes}" title="Editar renda do mês">${brl(r)} ✎</button></td><td class="${g >= 0 ? "pos" : "neg"}">${brl(g)}</td><td>${r ? pct(g / r) : "—"}</td><td>${brl(rend(h.mes))}</td></tr>`;
+  }).join("")}</tbody></table>`;
+
+  const rotulo = { aporte: ["⬆️", "Aporte", "pos", "+"], resgate: ["⬇️", "Resgate", "neg", "−"], rendimento: ["🍯", "Rendimento", "pos", "+"], ajuste: ["🔄", "Atualização de saldo", "", ""] };
+  const movs = [...estado.movs].sort((a, b) => (b.data + b.id).localeCompare(a.data + a.id));
+  $("#lista-movs").innerHTML = movs.slice(0, 300).map((m) => {
+    const [ic, nome, cls, sinal] = rotulo[m.tipo];
+    const e = ESPECIES[m.pilar];
+    const v = m.tipo === "ajuste" ? (m.valor >= 0 ? "+" : "−") + brl(Math.abs(m.valor)) : sinal + brl(m.valor);
+    return `<div class="linha"><div class="ico">${ic}</div>
+      <div><b>${nome} · ${esc(e?.pilar || m.pilar)}</b><small>${dataBR(m.data)}${m.nota ? " · " + esc(m.nota) : ""}</small></div>
+      <div class="valor ${m.tipo === "ajuste" ? (m.valor >= 0 ? "pos" : "neg") : cls}">${v}<button class="del" data-del="${m.id}" aria-label="Apagar">🗑</button></div></div>`;
+  }).join("") || `<div class="vazio">Seu diário está vazio. Toque em ＋ para registrar o primeiro aporte.</div>`;
+}
+
+// ================= Modais =================
+function abrirModal(html, aoMontar) {
+  $("#modal-conteudo").innerHTML = html;
+  $("#modal").hidden = false;
+  aoMontar?.($("#modal-conteudo"));
+}
+function fecharModal() { $("#modal").hidden = true; }
+
+function modalMov(tipoInicial = "aporte", pilarInicial = null) {
+  let tipo = tipoInicial;
+  let pilar = pilarInicial || R.progressoMissao(estado, R.MISSOES.find((m) => m.id === "pilar_fraco")).alvo || estado.time[0];
+  const tipos = { aporte: "⬆️ Aporte", rendimento: "🍯 Rendimento", resgate: "⬇️ Resgate", ajuste: "🔄 Saldo real" };
+  abrirModal(`<h3>Registrar movimento</h3>
+    <div class="seg" id="seg-tipo">${Object.entries(tipos).map(([k, v]) => `<button data-tipo="${k}">${v}</button>`).join("")}</div>
+    <div class="escolha-pilar" id="esc-pilar">${estado.time.map((id) => {
+      const e = ESPECIES[id], s = R.saldos(estado)[id];
+      const est = R.estagioPorNivel(R.nivelPorSaldo(s));
+      return `<button data-pilar="${id}" style="--cor:${e.cor}"><span>${est < 0 ? "🥚" : e.formas[est]}</span>${esc(e.pilar)}</button>`;
+    }).join("")}</div>
+    <div class="duas">
+      <label class="campo"><span id="rot-valor">Valor (R$)</span><input id="f-valor" inputmode="decimal" placeholder="0,00" autocomplete="off"></label>
+      <label class="campo"><span>Data</span><input id="f-data" type="date" value="${hoje()}"></label>
+    </div>
+    <label class="campo"><span>Observação (opcional)</span><input id="f-nota" maxlength="80" placeholder="ex.: Tesouro Selic, ITSA4, MXRF11..."></label>
+    <div class="previa" id="previa"></div>
+    <div class="rodape-botoes"><button class="botao" id="f-salvar">Confirmar</button></div>`, (el) => {
+    const atualizar = () => {
+      el.querySelectorAll("[data-tipo]").forEach((b) => b.classList.toggle("on", b.dataset.tipo === tipo));
+      el.querySelectorAll("[data-pilar]").forEach((b) => b.classList.toggle("on", b.dataset.pilar === pilar));
+      const s = R.saldos(estado)[pilar] || 0;
+      $("#rot-valor", el).textContent = tipo === "ajuste" ? `Saldo atual real (hoje: ${brl(s)})` : "Valor (R$)";
+      const v = lerNumero($("#f-valor", el).value);
+      const novo = tipo === "ajuste" ? v : tipo === "resgate" ? Math.max(0, s - v) : s + v;
+      const n0 = R.nivelPorSaldo(s), n1 = R.nivelPorSaldo(novo);
+      const e0 = R.estagioPorNivel(n0), e1 = R.estagioPorNivel(n1);
+      let msg = `${R.nomeAtual(pilar, s)} · NV ${n0}`;
+      if (v > 0 || tipo === "ajuste") {
+        msg += ` → NV ${n1}`;
+        if (e0 < 0 && e1 >= 0) msg += " · 🥚 o ovo vai chocar!";
+        else if (e1 > e0) msg += ` · ✨ vai evoluir para ${ESPECIES[pilar].nomes[e1]}!`;
+        else if (n1 < n0) msg += " · 💢 vai perder nível";
+        if (tipo === "aporte") msg += ` · +${Math.round(v / 10)}+ XP`;
+        if (tipo === "resgate") msg += " · resgates curam o chefe do mês";
+      } else {
+        const pr = R.projecaoEvolucao(estado, pilar);
+        if (pr) msg += ` · faltam ${brl(pr.falta)} para a próxima evolução (NV ${pr.alvoNivel})`;
+      }
+      $("#previa", el).textContent = msg;
+    };
+    el.addEventListener("click", (ev) => {
+      const t = ev.target.closest("[data-tipo]"), p = ev.target.closest("[data-pilar]");
+      if (t) { tipo = t.dataset.tipo; atualizar(); }
+      if (p) { pilar = p.dataset.pilar; atualizar(); }
+    });
+    $("#f-valor", el).addEventListener("input", atualizar);
+    $("#f-salvar", el).onclick = () => {
+      const v = lerNumero($("#f-valor", el).value);
+      const data = $("#f-data", el).value || hoje();
+      const nota = $("#f-nota", el).value.trim();
+      if (!(v > 0) && tipo !== "ajuste") return toast("⚠️", "Informe um valor maior que zero.");
+      if (tipo === "ajuste" && !(v >= 0)) return toast("⚠️", "Informe o saldo real.");
+      const s = R.saldos(estado)[pilar] || 0;
+      if (tipo === "resgate" && v > s + 0.001) return toast("⚠️", `Esse pilar só tem ${brl(s)}.`);
+      const antes = snapshot();
+      const valor = tipo === "ajuste" ? Math.round((v - s) * 100) / 100 : v;
+      if (tipo === "ajuste" && valor === 0) return toast("🔄", "Saldo já está igual.");
+      estado.movs.push({ id: uid(), data, tipo, pilar, valor, nota });
+      salvar(); fecharModal(); compararEventos(antes);
+    };
+    atualizar();
+    setTimeout(() => $("#f-valor", el).focus(), 50);
+  });
+}
+
+function modalCriatura(id) {
+  const e = ESPECIES[id], s = R.saldos(estado)[id] || 0, n = R.nivelPorSaldo(s), est = R.estagioPorNivel(n);
+  const pr = R.projecaoEvolucao(estado, id), en = R.energia(estado, id), ritmo = R.ritmoMensal(estado, id);
+  const proxNv = Math.min(R.NIVEL_MAX, n + 1);
+  const aportado = estado.movs.filter((m) => m.pilar === id && m.tipo === "aporte").reduce((a, m) => a + m.valor, 0);
+  const rend = estado.movs.filter((m) => m.pilar === id && m.tipo === "rendimento").reduce((a, m) => a + m.valor, 0);
+  abrirModal(`<div class="detalhe-topo" style="--cor:${e.cor}">
+      ${spriteHTML(id, s)}
+      <h3>${est < 0 ? "Ovo de " + esc(e.nomes[0]) : esc(e.nomes[est])}</h3>
+      <span class="tipo criatura" style="--cor:${e.cor};display:inline-block;padding:2px 8px;border-radius:6px;background:${e.cor};color:#1a1530;font-weight:900;font-size:11px;border:0;box-shadow:none">${esc(e.tipo)} · ${esc(e.pilar)}</span>
+      <div class="evolucoes">${e.formas.map((f, i) => `<span class="${i > est ? "apagada" : ""}" title="${esc(e.nomes[i])}">${f}</span>${i < 2 ? `<small>nv ${R.EVOLUCOES[i]} ▸</small>` : ""}`).join("")}</div>
+    </div>
+    <p class="muted" style="text-align:center;margin:0">${esc(e.dica)}</p>
+    <div class="info-lista">
+      <div><span>Nível</span><b>${n} ${n < R.NIVEL_MAX ? `(próximo em ${brl(R.saldoParaNivel(proxNv) - s)})` : "MÁX"}</b></div>
+      <div><span>Saldo</span><b>${brl(s)}</b></div>
+      <div><span>Total aportado</span><b>${brl(aportado)}</b></div>
+      <div><span>Rendimentos recebidos</span><b>${brl(rend)}</b></div>
+      <div><span>Ritmo (média 3 meses)</span><b>${brl(ritmo)}/mês</b></div>
+      <div><span>Próxima evolução</span><b>${pr ? `NV ${pr.alvoNivel} · ${pr.meses ? `~${pr.meses} ${pr.meses === 1 ? "mês" : "meses"} no ritmo atual` : `faltam ${brl(pr.falta)}`}` : "Forma final 👑"}</b></div>
+      <div><span>Energia</span><b>${en ? `${en.pct}% · último aporte há ${en.dias} dia(s)` : "—"}</b></div>
+    </div>
+    <div class="acoes-grade">
+      <button class="botao" data-mov="aporte">⬆️ Aportar</button>
+      <button class="botao sec" data-mov="rendimento">🍯 Rendimento</button>
+      <button class="botao sec" data-mov="ajuste">🔄 Saldo real</button>
+      <button class="botao sec" data-mov="resgate">⬇️ Resgatar</button>
+    </div>`, (el) => {
+    el.querySelectorAll("[data-mov]").forEach((b) => (b.onclick = () => modalMov(b.dataset.mov, id)));
+  });
+}
+
+function modalTime() {
+  let sel = [...estado.time];
+  abrirModal(`<h3>Monte seu time (até 6)</h3>
+    <p class="muted" style="margin-top:-6px">Cada criatura é um pilar dos seus investimentos. As que saírem do time continuam com o saldo guardado.</p>
+    <div class="escolha-pilar" id="esc-time">${Object.entries(ESPECIES).map(([id, e]) => `<button data-id="${id}" style="--cor:${e.cor}"><span>${e.formas[2]}</span>${esc(e.pilar)}</button>`).join("")}</div>
+    <div class="previa" id="cont"></div>
+    <div class="rodape-botoes"><button class="botao" id="salvar-time">Salvar time</button></div>`, (el) => {
+    const upd = () => {
+      el.querySelectorAll("[data-id]").forEach((b) => b.classList.toggle("on", sel.includes(b.dataset.id)));
+      $("#cont", el).textContent = `${sel.length}/6 no time`;
+    };
+    el.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-id]"); if (!b) return;
+      const id = b.dataset.id;
+      if (sel.includes(id)) sel = sel.filter((x) => x !== id);
+      else if (sel.length < R.TAMANHO_TIME) sel.push(id);
+      else toast("🎒", "O time já tem 6. Tire uma criatura primeiro.");
+      upd();
+    });
+    $("#salvar-time", el).onclick = () => {
+      if (!sel.length) return toast("⚠️", "Escolha pelo menos uma criatura.");
+      estado.time = Object.keys(ESPECIES).filter((id) => sel.includes(id));
+      salvar(); fecharModal(); render();
+    };
+    upd();
+  });
+}
+
+function modalConfig(primeiraVez = false) {
+  const p = estado.perfil, mes = R.mesDe(hoje());
+  abrirModal(`<h3>${primeiraVez ? "Bem-vindo, treinador! 🧢" : "Configurações"}</h3>
+    ${primeiraVez ? `<p class="muted" style="margin-top:-6px">Seu time começa com 6 ovos, um para cada pilar de investimento. Cada real guardado faz eles chocarem, subirem de nível e evoluírem. Todo mês aparece um chefe: derrote-o guardando a sua meta.</p>` : ""}
+    <label class="campo"><span>Seu nome de treinador</span><input id="c-nome" value="${esc(p.nome)}" maxlength="30" placeholder="Ash... digo, você"></label>
+    <div class="duas">
+      <label class="campo"><span>Renda mensal líquida (R$)</span><input id="c-renda" inputmode="decimal" value="${p.renda || ""}" placeholder="5000"></label>
+      <label class="campo"><span>Meta de poupança (%)</span><input id="c-meta" inputmode="numeric" value="${p.metaPct}" placeholder="20"><small>HP do chefe = renda × meta</small></label>
+    </div>
+    <label class="campo"><span>Custo de vida mensal (R$)</span><input id="c-custo" inputmode="decimal" value="${p.custoVida || ""}" placeholder="3500"><small>Usado para medir a reserva de emergência (meta: 6 meses)</small></label>
+    ${primeiraVez ? "" : `<label class="campo"><span>Renda recebida em ${nomeMes(mes)} (se foi diferente)</span><input id="c-renda-mes" inputmode="decimal" value="${estado.rendaMes[mes] ?? ""}" placeholder="${p.renda || ""}"><small>13º, bônus, férias... aumenta o HP do chefe deste mês</small></label>
+    <label class="campo"><span>Tema</span><select id="c-tema"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>`}
+    <div class="rodape-botoes"><button class="botao" id="c-salvar">${primeiraVez ? "Começar a jornada!" : "Salvar"}</button></div>
+    ${primeiraVez ? "" : `<h3 style="margin-top:22px">Backup</h3>
+    <div class="rodape-botoes" style="justify-content:flex-start">
+      <button class="botao sec mini" id="c-exp">⬇️ Exportar</button>
+      <label class="botao sec mini" style="cursor:pointer">⬆️ Importar<input type="file" id="c-imp" accept="application/json" hidden></label>
+      <button class="botao perigo mini" id="c-zerar">Recomeçar do zero</button>
+    </div>`}
+    <p class="aviso-legal">O Upa Grana é um jogo para criar o hábito de guardar e investir. As dicas são regras gerais de educação financeira, não recomendação de investimento.</p>`, (el) => {
+    const tema = $("#c-tema", el);
+    if (tema) { try { tema.value = localStorage.getItem("upagrana:tema") || ""; } catch {} }
+    $("#c-salvar", el).onclick = () => {
+      const antes = snapshot();
+      p.nome = $("#c-nome", el).value.trim();
+      p.renda = lerNumero($("#c-renda", el).value);
+      p.metaPct = Math.max(1, Math.min(90, Math.round(lerNumero($("#c-meta", el).value) || 20)));
+      p.custoVida = lerNumero($("#c-custo", el).value);
+      const rm = $("#c-renda-mes", el);
+      if (rm) { const v = rm.value.trim(); if (v) estado.rendaMes[mes] = lerNumero(v); else delete estado.rendaMes[mes]; }
+      if (tema) { try { localStorage.setItem("upagrana:tema", tema.value); } catch {} aplicarTema(); }
+      salvar(); fecharModal();
+      compararEventos(antes);
+      if (primeiraVez) setTimeout(() => toast("🥚", "Toque em ＋ e faça seu primeiro aporte para chocar um ovo!"), 400);
+    };
+    $("#c-exp", el)?.addEventListener("click", async () => {
+      const nome = `upa-grana-${hoje()}.json`, txt = JSON.stringify(estado, null, 2);
+      const dl = globalThis.UPA_SEM_SERVIDOR && globalThis.claude?.use ? await globalThis.claude.use("downloads") : null;
+      if (dl) {
+        try { await dl.save({ filename: nome, data: new Blob([txt], { type: "application/json" }) }); toast("✅", "Backup salvo."); }
+        catch (e) { if (e?.code !== "declined") toast("⚠️", "Não consegui salvar o backup."); }
+        return;
+      }
+      const blob = new Blob([txt], { type: "application/json" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob); a.download = nome; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+    });
+    $("#c-imp", el)?.addEventListener("change", async (ev) => {
+      try {
+        const e = JSON.parse(await ev.target.files[0].text());
+        if (!e.perfil || !Array.isArray(e.movs)) throw new Error();
+        if (!(await perguntar("Substituir o progresso atual pelo backup?", { ok: "Substituir" }))) return;
+        estado = { ...R.estadoInicial(), ...e }; salvar(); fecharModal(); render(); toast("✅", "Backup importado.");
+      } catch { toast("⚠️", "Arquivo inválido."); }
+    });
+    $("#c-zerar", el)?.addEventListener("click", async () => {
+      if (!(await perguntar("Apagar todo o progresso? Isso não pode ser desfeito (exporte um backup antes).", { ok: "Apagar tudo", perigo: true }))) return;
+      estado = R.estadoInicial(); salvar(); fecharModal(); render(); modalConfig(true);
+    });
+  });
+}
+
+function aplicarTema() {
+  let t = ""; try { t = localStorage.getItem("upagrana:tema") || ""; } catch {}
+  if (t) document.documentElement.dataset.theme = t; else delete document.documentElement.dataset.theme;
+}
+
+// ================= Eventos globais =================
+document.addEventListener("click", async (ev) => {
+  const t = ev.target;
+  if (t.closest(".pergunta")) return;
+  if (t.closest("[data-fechar]")) return fecharModal();
+  const aba = t.closest(".aba");
+  if (aba) {
+    document.querySelectorAll(".aba").forEach((b) => b.classList.toggle("ativa", b === aba));
+    document.querySelectorAll(".tela").forEach((s) => s.classList.toggle("ativa", s.id === "tela-" + aba.dataset.tela));
+    window.scrollTo({ top: 0 });
+    return;
+  }
+  const cri = t.closest("[data-criatura]");
+  if (cri) return modalCriatura(cri.dataset.criatura);
+  const mis = t.closest("[data-missao]");
+  if (mis && !mis.disabled) {
+    const sem = R.semanaISO(hoje());
+    const antes = snapshot();
+    estado.missoes[sem] = [...(estado.missoes[sem] || []), mis.dataset.missao];
+    salvar(); compararEventos(antes);
+    return;
+  }
+  const del = t.closest("[data-del]");
+  if (del) {
+    const m = estado.movs.find((x) => x.id === del.dataset.del);
+    if (m && await perguntar(`Apagar ${m.tipo} de ${brl(Math.abs(m.valor))} em ${dataBR(m.data)}?`, { ok: "Apagar", perigo: true })) {
+      const antes = snapshot();
+      estado.movs = estado.movs.filter((x) => x.id !== m.id);
+      salvar(); compararEventos(antes);
+    }
+    return;
+  }
+  const rm = t.closest("[data-renda-mes]");
+  if (rm) {
+    const mes = rm.dataset.rendaMes;
+    const v = await perguntar(`Renda recebida em ${nomeMes(mes)} (vazio = usar a renda padrão)`, { campo: true, valor: estado.rendaMes[mes] ?? "", ok: "Salvar" });
+    if (v === null) return;
+    const antes = snapshot();
+    if (v.trim()) estado.rendaMes[mes] = lerNumero(v); else delete estado.rendaMes[mes];
+    salvar(); compararEventos(antes);
+    return;
+  }
+  if (t.closest('[data-acao="config"]')) return modalConfig();
+});
+$("#fab").onclick = () => modalMov();
+$("#btn-config").onclick = () => modalConfig();
+$("#btn-editar-time").onclick = modalTime;
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#modal").hidden) fecharModal(); });
+
+// ================= Início =================
+aplicarTema();
+render();
+checarInsignias([]);
+baixarServidor().then(() => { if (!estado.perfil.renda && !estado.movs.length) modalConfig(true); });
+
+</script>
+</body>
+</html>

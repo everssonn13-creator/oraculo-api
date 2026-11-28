@@ -17,6 +17,29 @@ const lerNumero = (v) => {
   return Number(t.includes(",") ? t.replace(/\./g, "").replace(",", ".") : t) || 0;
 };
 
+
+// Diálogo próprio (confirm/prompt do navegador ficam bloqueados em alguns lugares, como apps embutidos)
+function perguntar(texto, { campo = false, valor = "", ok = "Confirmar", perigo = false } = {}) {
+  return new Promise((resolve) => {
+    const d = document.createElement("div");
+    d.className = "modal pergunta";
+    d.innerHTML = `<div class="modal-fundo"></div><div class="modal-caixa" role="dialog" aria-modal="true">
+      <h3>${esc(texto)}</h3>
+      ${campo ? `<label class="campo"><input id="p-valor" inputmode="decimal" value="${esc(valor)}" autocomplete="off"></label>` : ""}
+      <div class="rodape-botoes"><button class="botao sec" data-r="nao">Cancelar</button><button class="botao ${perigo ? "perigo" : ""}" data-r="sim">${esc(ok)}</button></div></div>`;
+    document.body.appendChild(d);
+    const inp = d.querySelector("#p-valor");
+    (inp || d.querySelector('[data-r="sim"]')).focus();
+    const fim = (r) => { d.remove(); resolve(r); };
+    d.addEventListener("click", (ev) => {
+      const b = ev.target.closest("[data-r]");
+      if (b) fim(b.dataset.r === "sim" ? (campo ? inp.value : true) : (campo ? null : false));
+      else if (ev.target.classList.contains("modal-fundo")) fim(campo ? null : false);
+    });
+    inp?.addEventListener("keydown", (ev) => { if (ev.key === "Enter") fim(inp.value); });
+  });
+}
+
 // ================= Estado e persistência =================
 let estado = carregarLocal();
 function carregarLocal() {
@@ -44,7 +67,7 @@ async function chamarApi(metodo, corpo) {
     body: corpo ? JSON.stringify(corpo) : undefined
   });
   if (r.status === 401) {
-    const s = prompt("Senha de sincronização do Upa Grana:");
+    const s = await perguntar("Senha de sincronização do Upa Grana", { campo: true, ok: "Entrar" });
     if (s) { try { localStorage.setItem(CHAVE_SENHA, s); } catch {} return chamarApi(metodo, corpo); }
     throw new Error("sem senha");
   }
@@ -52,6 +75,7 @@ async function chamarApi(metodo, corpo) {
   return r.json();
 }
 async function baixarServidor() {
+  if (globalThis.UPA_SEM_SERVIDOR) return conectarNuvem();
   try {
     const { estado: remoto, persistente } = await chamarApi("GET");
     if (remoto && (!estado.atualizadoEm || remoto.atualizadoEm > estado.atualizadoEm)) {
@@ -65,7 +89,43 @@ async function baixarServidor() {
     marcarSync("📱 local", "Salvando só neste aparelho");
   }
 }
+// Versão publicada no claude.ai: guarda o progresso no armazenamento privado do artefato (só você lê)
+let nuvem = null;
+async function conectarNuvem() {
+  syncDisponivel = false;
+  marcarSync("⏳", "Conectando...");
+  try {
+    const use = globalThis.claude?.use;
+    const [db, user] = use ? await Promise.all([use("db"), use("user")]) : [null, null];
+    const id = await user?.id();
+    if (!db || !id) throw new Error("indisponível");
+    const ref = db.collection("data/users/" + id).doc("upagrana");
+    const snap = await Promise.race([ref.get(), new Promise((_, rej) => setTimeout(() => rej(new Error("tempo")), 10000))]);
+    nuvem = ref;
+    const remoto = snap.exists ? snap.data()?.estado : null;
+    if (remoto && (!estado.atualizadoEm || remoto.atualizadoEm > estado.atualizadoEm)) {
+      estado = { ...R.estadoInicial(), ...remoto };
+      try { localStorage.setItem(CHAVE, JSON.stringify(estado)); } catch {}
+      render();
+    } else if (estado.atualizadoEm && (!remoto || remoto.atualizadoEm < estado.atualizadoEm)) await gravarNuvem();
+    marcarSync("☁️ salvo", "Salvo na sua conta (privado)");
+  } catch {
+    nuvem = null;
+    marcarSync("📱 local", "Salvando só neste aparelho: exporte backups em ⚙️");
+  }
+}
+let gravando = null;
+async function gravarNuvem() {
+  if (!nuvem) return;
+  if (gravando) { await gravando.catch(() => {}); }
+  const copia = JSON.parse(JSON.stringify(estado));
+  gravando = nuvem.set({ estado: copia });
+  try { await gravando; marcarSync("☁️ salvo", "Salvo na sua conta (privado)"); }
+  catch (e) { marcarSync("⚠️ não salvou", "Erro ao salvar na conta (" + (e?.code || "?") + "); ficou neste aparelho. Exporte um backup."); }
+  finally { gravando = null; }
+}
 async function enviarServidor() {
+  if (nuvem) return gravarNuvem();
   if (!syncDisponivel) return;
   try { await chamarApi("PUT", { estado }); marcarSync("☁️ salvo"); }
   catch { marcarSync("⚠️ offline", "Não consegui salvar no servidor; ficou salvo neste aparelho"); }
@@ -301,7 +361,7 @@ function renderDiario() {
   const rend = (mes) => estado.movs.filter((m) => m.tipo === "rendimento" && R.mesDe(m.data) === mes).reduce((a, m) => a + m.valor, 0);
   $("#tabela-meses").innerHTML = `<table><thead><tr><th>Mês</th><th>Renda</th><th>Guardado</th><th>Taxa</th><th>Rendimentos</th></tr></thead><tbody>${hist.map((h) => {
     const r = R.rendaDoMes(estado, h.mes), g = R.aporteLiquidoMes(estado, h.mes);
-    return `<tr><td>${nomeMes(h.mes)}</td><td><button class="del" style="margin:0;color:inherit;font-weight:800" data-renda-mes="${h.mes}" title="Editar renda do mês">${brl(r)} ✎</button></td><td class="${g >= 0 ? "pos" : "neg"}">${brl(g)}</td><td>${r ? pct(g / r) : "—"}</td><td>${brl(rend(h.mes))}</td></tr>`;
+    return `<tr><td>${nomeMes(h.mes)}</td><td><button class="del" style="margin:0;color:inherit;font-weight:800;font-size:13px" data-renda-mes="${h.mes}" title="Editar renda do mês">${brl(r)} ✎</button></td><td class="${g >= 0 ? "pos" : "neg"}">${brl(g)}</td><td>${r ? pct(g / r) : "—"}</td><td>${brl(rend(h.mes))}</td></tr>`;
   }).join("")}</tbody></table>`;
 
   const rotulo = { aporte: ["⬆️", "Aporte", "pos", "+"], resgate: ["⬇️", "Resgate", "neg", "−"], rendimento: ["🍯", "Rendimento", "pos", "+"], ajuste: ["🔄", "Atualização de saldo", "", ""] };
@@ -485,22 +545,29 @@ function modalConfig(primeiraVez = false) {
       compararEventos(antes);
       if (primeiraVez) setTimeout(() => toast("🥚", "Toque em ＋ e faça seu primeiro aporte para chocar um ovo!"), 400);
     };
-    $("#c-exp", el)?.addEventListener("click", () => {
-      const blob = new Blob([JSON.stringify(estado, null, 2)], { type: "application/json" });
+    $("#c-exp", el)?.addEventListener("click", async () => {
+      const nome = `upa-grana-${hoje()}.json`, txt = JSON.stringify(estado, null, 2);
+      const dl = globalThis.UPA_SEM_SERVIDOR && globalThis.claude?.use ? await globalThis.claude.use("downloads") : null;
+      if (dl) {
+        try { await dl.save({ filename: nome, data: new Blob([txt], { type: "application/json" }) }); toast("✅", "Backup salvo."); }
+        catch (e) { if (e?.code !== "declined") toast("⚠️", "Não consegui salvar o backup."); }
+        return;
+      }
+      const blob = new Blob([txt], { type: "application/json" });
       const a = document.createElement("a");
-      a.href = URL.createObjectURL(blob); a.download = `upa-grana-${hoje()}.json`; a.click();
+      a.href = URL.createObjectURL(blob); a.download = nome; a.click();
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     });
     $("#c-imp", el)?.addEventListener("change", async (ev) => {
       try {
         const e = JSON.parse(await ev.target.files[0].text());
         if (!e.perfil || !Array.isArray(e.movs)) throw new Error();
-        if (!confirm("Substituir o progresso atual pelo backup?")) return;
+        if (!(await perguntar("Substituir o progresso atual pelo backup?", { ok: "Substituir" }))) return;
         estado = { ...R.estadoInicial(), ...e }; salvar(); fecharModal(); render(); toast("✅", "Backup importado.");
       } catch { toast("⚠️", "Arquivo inválido."); }
     });
-    $("#c-zerar", el)?.addEventListener("click", () => {
-      if (!confirm("Apagar todo o progresso? Isso não pode ser desfeito (exporte um backup antes).")) return;
+    $("#c-zerar", el)?.addEventListener("click", async () => {
+      if (!(await perguntar("Apagar todo o progresso? Isso não pode ser desfeito (exporte um backup antes).", { ok: "Apagar tudo", perigo: true }))) return;
       estado = R.estadoInicial(); salvar(); fecharModal(); render(); modalConfig(true);
     });
   });
@@ -512,8 +579,9 @@ function aplicarTema() {
 }
 
 // ================= Eventos globais =================
-document.addEventListener("click", (ev) => {
+document.addEventListener("click", async (ev) => {
   const t = ev.target;
+  if (t.closest(".pergunta")) return;
   if (t.closest("[data-fechar]")) return fecharModal();
   const aba = t.closest(".aba");
   if (aba) {
@@ -535,7 +603,7 @@ document.addEventListener("click", (ev) => {
   const del = t.closest("[data-del]");
   if (del) {
     const m = estado.movs.find((x) => x.id === del.dataset.del);
-    if (m && confirm(`Apagar ${m.tipo} de ${brl(Math.abs(m.valor))} em ${dataBR(m.data)}?`)) {
+    if (m && await perguntar(`Apagar ${m.tipo} de ${brl(Math.abs(m.valor))} em ${dataBR(m.data)}?`, { ok: "Apagar", perigo: true })) {
       const antes = snapshot();
       estado.movs = estado.movs.filter((x) => x.id !== m.id);
       salvar(); compararEventos(antes);
@@ -545,7 +613,7 @@ document.addEventListener("click", (ev) => {
   const rm = t.closest("[data-renda-mes]");
   if (rm) {
     const mes = rm.dataset.rendaMes;
-    const v = prompt(`Renda recebida em ${nomeMes(mes)} (vazio = usar a renda padrão):`, estado.rendaMes[mes] ?? "");
+    const v = await perguntar(`Renda recebida em ${nomeMes(mes)} (vazio = usar a renda padrão)`, { campo: true, valor: estado.rendaMes[mes] ?? "", ok: "Salvar" });
     if (v === null) return;
     const antes = snapshot();
     if (v.trim()) estado.rendaMes[mes] = lerNumero(v); else delete estado.rendaMes[mes];
