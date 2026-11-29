@@ -104,38 +104,30 @@ function datasNoDiaDaSemana(ini, fim, dow) {
 }
 const chaveConta = (c, data) => `${c.id}|${data}`;
 // Ocorrências de contas cujo dinheiro sai no período (conta paga antes do vencimento conta no dia em que foi paga)
-export function contasNoPeriodo(estado, ini, fim) {
+// Cada vencimento de conta entre ini e fim (pela data de vencimento). Sem dia fixo = até o fim do mês.
+export function ocorrencias(estado, ini, fim) {
   const out = [], pagas = estado.pagas || {};
-  const aIni = somarDias(ini, -62), aFim = somarDias(fim, 62);
   for (const c of estado.contas || []) {
     const v = Number(c.valor) || 0;
     if (!(v > 0) || c.noSalario) continue;
-    const ocorr = [];
-    if (c.frequencia === "semanal") {
-      for (const d of datasNoDiaDaSemana(aIni, aFim, diaPag(estado))) ocorr.push({ venc: d, valor: v });
-    } else if (c.dia) {
-      for (let m = mesDe(aIni); m <= mesDe(aFim); m = somarMes(m, 1)) ocorr.push({ venc: diaNoMes(m, c.dia), valor: v });
-    } else { // sem dia fixo: rateada pelos dias do período
-      for (let m = mesDe(ini); m <= mesDe(fim); m = somarMes(m, 1)) {
-        const a = ini > `${m}-01` ? ini : `${m}-01`, b = fim < ultimoDia(m) ? fim : ultimoDia(m);
-        const dias = diasEntre(a, b) + 1, diasMes = Number(ultimoDia(m).slice(8));
-        if (contaAtiva(c, a)) out.push({ conta: c, venc: a, data: a, valor: Math.round((v * dias / diasMes) * 100) / 100, estimada: true, paga: false, chave: null });
-      }
-      continue;
-    }
-    for (const o of ocorr) {
-      if (!contaAtiva(c, o.venc)) continue;
-      const k = chaveConta(c, o.venc), pg = pagas[k];
-      const data = typeof pg === "string" ? pg : o.venc;
-      if (data >= ini && data <= fim) out.push({ conta: c, venc: o.venc, data, valor: o.valor, paga: Boolean(pg), chave: k });
+    const vencs = [];
+    if (c.frequencia === "semanal") vencs.push(...datasNoDiaDaSemana(ini, fim, diaPag(estado)));
+    else for (let m = mesDe(ini); m <= mesDe(fim); m = somarMes(m, 1)) vencs.push(c.dia ? diaNoMes(m, c.dia) : ultimoDia(m));
+    for (const venc of vencs) {
+      if (venc < ini || venc > fim || !contaAtiva(c, venc)) continue;
+      const chave = chaveConta(c, venc), pg = pagas[chave];
+      const pagaEm = typeof pg === "string" ? pg : pg ? venc : null;
+      out.push({ conta: c, venc, valor: v, chave, paga: Boolean(pg), pagaEm, semDia: c.frequencia !== "semanal" && !c.dia });
     }
   }
-  const juntas = [];
-  for (const o of out) { // conta sem dia fixo que cruza a virada do mês aparece uma vez só
-    const j = o.estimada && juntas.find((x) => x.estimada && x.conta.id === o.conta.id);
-    if (j) j.valor = Math.round((j.valor + o.valor) * 100) / 100; else juntas.push(o);
-  }
-  return juntas.sort((x, y) => x.data.localeCompare(y.data) || x.conta.nome.localeCompare(y.conta.nome));
+  return out.sort((x, y) => x.venc.localeCompare(y.venc) || x.conta.nome.localeCompare(y.conta.nome));
+}
+// Contas cujo dinheiro sai no período (paga antes do vencimento conta no dia em que foi paga)
+export function contasNoPeriodo(estado, ini, fim) {
+  return ocorrencias(estado, somarDias(ini, -62), somarDias(fim, 62))
+    .map((o) => ({ ...o, data: o.pagaEm && o.pagaEm < o.venc ? o.pagaEm : o.venc, estimada: o.semDia }))
+    .filter((o) => o.data >= ini && o.data <= fim)
+    .sort((x, y) => x.data.localeCompare(y.data) || x.conta.nome.localeCompare(y.conta.nome));
 }
 const somaValores = (lista) => lista.reduce((t, o) => t + o.valor, 0);
 // Renda que entra no período. Semanal: renda × dias de pagamento; quando um desconto no salário termina, o salário sobe.
@@ -546,3 +538,69 @@ export function lerNumero(v) {
   }
   return Number(t) || 0;
 }
+
+
+// =====================================================================
+// MODO SIMPLES: pagar as contas em dia e guardar um mínimo na reserva
+// =====================================================================
+export const comecouEm = (estado) => estado.perfil.comecouEm || `${estado.perfil.inicio || mesDe(hojeISO())}-01`;
+// Situação de um vencimento: paga | atrasada | hoje | futura (contas de antes de começar a usar o app não contam)
+export function situacao(o, hoje, desde) {
+  if (o.paga) return o.pagaEm && o.pagaEm > o.venc ? "paga-atrasada" : "paga";
+  if (o.venc < desde) return "antiga";
+  if (o.venc < hoje) return "atrasada";
+  if (o.venc === hoje) return "hoje";
+  return "futura";
+}
+export function contasAtrasadas(estado, hoje = hojeISO()) {
+  const desde = comecouEm(estado);
+  return ocorrencias(estado, desde, somarDias(hoje, -1)).filter((o) => situacao(o, hoje, desde) === "atrasada");
+}
+export function proximasContas(estado, hoje = hojeISO(), dias = 14) {
+  return ocorrencias(estado, hoje, somarDias(hoje, dias)).filter((o) => !o.paga);
+}
+export const saldoReserva = (estado) => Math.max(0, estado.movs.filter((m) => m.pilar === "reserva").reduce((t, m) => t + efeitoNoSaldo(m), 0));
+export function guardadoNoPeriodo(estado, ini, fim) {
+  return estado.movs.filter((m) => m.pilar === "reserva" && m.data >= ini && m.data <= fim && (m.tipo === "aporte" || m.tipo === "resgate"))
+    .reduce((t, m) => t + (m.tipo === "aporte" ? m.valor : -m.valor), 0);
+}
+export const minimoSemana = (estado) => Number(estado.perfil.minimoSemana) || 0;
+// Semanas desde que começou: guardou o mínimo? Semana em que a sobra não dá o mínimo fica dispensada.
+export function semanasGuardar(estado, hoje = hojeISO()) {
+  const out = [], atual = inicioSemana(hoje), min = minimoSemana(estado);
+  for (let d = inicioSemana(comecouEm(estado)); d <= atual; d = somarDias(d, 7)) {
+    const w = semanaReal(estado, d), guardado = guardadoNoPeriodo(estado, d, somarDias(d, 6));
+    const alvo = temContas(estado) ? Math.min(min, Math.max(0, Math.floor(w.sobra))) : min;
+    out.push({ ...w, guardado, minimo: min, alvo, ok: alvo > 0 ? guardado >= alvo : guardado > 0 || min === 0 ? true : null,
+      dispensada: alvo === 0 && min > 0, emAndamento: d === atual });
+  }
+  return out;
+}
+export function sequenciaSemanas(estado, hoje = hojeISO()) {
+  const ss = semanasGuardar(estado, hoje);
+  let n = 0;
+  for (let i = ss.length - 1; i >= 0; i--) {
+    const w = ss[i];
+    if (w.emAndamento && !w.ok) continue; // semana atual ainda pode ser cumprida
+    if (w.ok || w.dispensada) { if (w.ok) n++; } else break;
+  }
+  return n;
+}
+// XP: conta paga em dia +20 (atrasada +5) · cada £1 guardado +1 · mínimo da semana cumprido +50
+export function xpGuardiao(estado, hoje = hojeISO()) {
+  const desde = comecouEm(estado);
+  let xp = 0;
+  for (const o of ocorrencias(estado, desde, somarDias(hoje, 62))) {
+    const st = situacao(o, hoje, desde);
+    if (st === "paga") xp += 20; else if (st === "paga-atrasada") xp += 5;
+  }
+  xp += Math.max(0, estado.movs.filter((m) => m.pilar === "reserva" && m.tipo === "aporte" && m.data >= desde).reduce((t, m) => t + m.valor, 0));
+  for (const w of semanasGuardar(estado, hoje)) if (w.ok && w.alvo > 0) xp += 50;
+  return Math.round(xp);
+}
+export const EVOLUCOES_GUARDIAO = [8, 18];
+export const nivelGuardiao = (xp) => Math.max(1, Math.floor(Math.sqrt(xp / 20)) + 1);
+export const xpDoNivel = (n) => 20 * (n - 1) * (n - 1);
+export const estagioGuardiao = (n) => (n >= EVOLUCOES_GUARDIAO[1] ? 2 : n >= EVOLUCOES_GUARDIAO[0] ? 1 : 0);
+// HP: começa cheio; cada conta atrasada tira 25
+export const hpGuardiao = (estado, hoje = hojeISO()) => Math.max(0, 100 - 25 * contasAtrasadas(estado, hoje).length);

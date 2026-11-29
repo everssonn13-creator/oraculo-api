@@ -23,32 +23,19 @@
   <main>
     <!-- INÍCIO -->
     <section class="tela ativa" id="tela-inicio">
-      <div class="cartao treinador" id="card-treinador"></div>
-      <div class="cartao batalha" id="card-chefinho" hidden></div>
-      <div class="cartao batalha" id="card-chefe"></div>
-      <div class="cartao professor" id="card-professor"></div>
-      <h2 class="secao">Missões da semana</h2>
-      <div id="lista-missoes" class="missoes"></div>
-    </section>
-
-    <!-- TIME -->
-    <section class="tela" id="tela-time">
-      <div class="linha-titulo">
-        <h2 class="secao">Seu time</h2>
-        <button class="botao mini" id="btn-editar-time">Trocar criaturas</button>
-      </div>
-      <div id="grade-time"></div>
-      <div class="resumo-time" id="resumo-time" style="margin-top:12px"></div>
+      <div id="card-guardiao"></div>
+      <div class="cartao" id="card-proximas"></div>
+      <div class="cartao" id="card-semana"></div>
+      <div class="cartao" id="card-reserva"></div>
     </section>
 
     <!-- CONTAS -->
     <section class="tela" id="tela-contas">
       <div class="linha-titulo">
-        <h2 class="secao">O que sobra de verdade</h2>
+        <h2 class="secao">Contas do mês</h2>
         <button class="botao mini" id="btn-colar">📋 Colar lista</button>
       </div>
-      <div id="resumo-contas"></div>
-      <div id="semanas-contas" class="semanas"></div>
+      <div id="meses-contas"></div>
       <div id="liberacoes"></div>
       <div class="linha-titulo">
         <h2 class="secao">Suas contas</h2>
@@ -57,33 +44,21 @@
       <div class="lista-movs" id="lista-contas"></div>
     </section>
 
-    <!-- CONQUISTAS -->
-    <section class="tela" id="tela-conquistas">
-      <h2 class="secao">Insígnias</h2>
-      <div class="grade-insignias" id="grade-insignias"></div>
-      <h2 class="secao">Arena dos chefes</h2>
-      <div class="lista-chefes" id="lista-chefes"></div>
-      <h2 class="secao" id="titulo-chefinhos" hidden>Chefinhos da semana</h2>
-      <div class="lista-chefes" id="lista-chefinhos"></div>
-    </section>
-
-    <!-- DIÁRIO -->
-    <section class="tela" id="tela-diario">
-      <h2 class="secao">Resumo por mês</h2>
-      <div class="tabela-meses" id="tabela-meses"></div>
-      <h2 class="secao">Diário de bordo</h2>
+    <!-- HISTÓRICO -->
+    <section class="tela" id="tela-historico">
+      <h2 class="secao">Semanas</h2>
+      <div class="lista-movs" id="lista-semanas"></div>
+      <h2 class="secao">Reserva: guardei e retirei</h2>
       <div class="lista-movs" id="lista-movs"></div>
     </section>
   </main>
 
-  <button class="fab" id="fab" aria-label="Novo aporte">＋</button>
+  <button class="fab" id="fab" aria-label="Guardar na reserva">🛡️</button>
 
   <nav class="abas">
     <button class="aba ativa" data-tela="inicio"><span>🏠</span>Início</button>
-    <button class="aba" data-tela="time"><span>🎒</span>Time</button>
-    <button class="aba" data-tela="contas"><span>💸</span>Contas</button>
-    <button class="aba" data-tela="conquistas"><span>🏅</span>Troféus</button>
-    <button class="aba" data-tela="diario"><span>📜</span>Diário</button>
+    <button class="aba" data-tela="contas"><span>📅</span>Contas</button>
+    <button class="aba" data-tela="historico"><span>📜</span>Histórico</button>
   </nav>
 
   <div class="modal" id="modal" hidden>

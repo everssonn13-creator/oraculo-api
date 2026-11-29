@@ -11,35 +11,17 @@ Três produtos no mesmo servidor Express:
 
 ## Upa Grana
 
-Jogo para criar o hábito de guardar e investir. Cada pilar dos seus investimentos é uma criatura do seu time (até 6):
+Jogo simples para organizar as contas e criar o hábito de guardar. Foco em três coisas:
 
-Criaturas originais em pixel art (`public/jornada/sprites.js`):
+1. **Anotar as contas e saber as datas** (aba 📅 Contas): dia de vencimento, semanais, sem dia fixo (vence no fim do mês), última parcela e descontadas do salário. Dá para colar a lista em texto livre (`lerListaContas`).
+2. **Pagar em dia**: marcar "paguei" em cada vencimento. Conta paga em dia dá +20 XP; atrasada tira 25 de HP do guardião.
+3. **Guardar um mínimo por semana na reserva**: renda da semana − contas da semana = sobra. Se a sobra não dá o mínimo (semana do aluguel), o mínimo é dispensado. Cumprir dá +50 XP e conta na sequência 🔥.
 
-| Criatura | Pilar | Tipo |
-|---|---|---|
-| Pedrisco → Bastião → Égide, o Titã | Reserva de emergência | Escudo |
-| Gotícula → Maré Constante → Leviatã dos Juros | Renda fixa | Juros |
-| Fagulha → Ígneo → Fênix Rubra | Ações | Fogo |
-| Tijolim → Torre Viva → Cidadela | Fundos imobiliários | Renda |
-| Brisa → Grifo Errante → Rei da Tempestade | Exterior | Vento |
-| Semente Antiga → Druida-Tronco → Ent Milenar | Longo prazo / Previdência | Natureza |
-| Glitch → Wyrm Volátil → Dragão do Caos | Cripto (opcional) | Caos |
-| Estrelinha → Arauto → Celestial | Metas e sonhos (opcional) | Sonho |
+O guardião (Pedrisco → Bastião → Égide, o Titã, pixel art original em `public/jornada/sprites.js`) evolui com o XP dos hábitos, não com o tamanho da poupança: nível 8 e 18. A reserva mostra quantos dias de contas ela cobre, com meta inicial de 1 mês.
 
-- **Ovo → nascimento**: o primeiro aporte num pilar choca o ovo.
-- **Nível** = saldo do pilar (nível L exige R$ 10 × L²: R$ 1 mil = nv 10, R$ 10 mil = nv 31, R$ 100 mil = nv 100). Evolui no nv 16 e no nv 36.
-- **Energia**: sem aporte há mais de 30 dias a criatura fica com fome; resgates tiram nível.
-- **Moeda** configurável (£, R$, €, US$) e renda **semanal ou mensal**. Na semanal, a renda do mês = renda × dias de pagamento do mês (4 ou 5).
-- **Contas reais** (aba 💸 Contas): dia de vencimento, última parcela, "descontada do salário" e "sem dia fixo". Dá para colar a lista em texto livre (`lerListaContas`). Mostra as próximas 6 semanas com o que entra, as contas (marcáveis como pagas) e o que sobra, e quanto dinheiro fica livre quando parcelas terminam.
-- **Meta realista**: com contas cadastradas, a meta é % do que **sobra** depois das contas daquele período. Semana em que as contas passam da renda (ex.: aluguel) não tem chefinho; mês apertado não tem chefe.
-- **Chefinho da semana** (renda semanal): HP = sobra da semana × meta; vencer dá 80 XP.
-- **Chefe do mês**: HP = sobra do mês × meta (sem contas cadastradas: renda × meta). Cada real aportado é dano. Vencer dá XP e aumenta a **sequência**, que multiplica o XP dos aportes (até ×2). Guardar 150% da meta é golpe crítico.
-- **Missões semanais** (3 por semana, algumas verificadas automaticamente), **15 insígnias**, **nível e título de treinador**, dicas da Professora Coruja e projeção de quando cada criatura evolui no ritmo atual.
-- Regras do jogo em `public/jornada/regras.js` (testadas em `test/jornada.test.js`).
+Regras em `public/jornada/regras.js` (testadas em `test/jornada.test.js`). `node scripts/build-upa-grana.mjs` gera `public/jornada/upa-grana.html`, o jogo num arquivo só, que é a versão publicada no claude.ai (salva o progresso no armazenamento privado da conta).
 
-O progresso fica no navegador e é sincronizado em `DATA_DIR/upa-grana.json` (`GET/PUT /api/jornada/estado`) para usar no celular e no computador. Defina `JORNADA_SENHA` para exigir senha (o app pede uma vez e lembra). Há exportar/importar backup em ⚙️.
-
-`node scripts/build-upa-grana.mjs` gera `public/jornada/upa-grana.html`, o jogo num arquivo só (sem servidor). Essa é a versão publicada no claude.ai, que salva o progresso no armazenamento privado da sua conta.
+No servidor, o progresso também é sincronizado em `DATA_DIR/upa-grana.json` (`GET/PUT /api/jornada/estado`); defina `JORNADA_SENHA` para exigir senha.
 
 ## Centris IA
 

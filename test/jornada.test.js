@@ -170,3 +170,33 @@ test("lê a lista de contas colada e calcula a sobra real por semana e por mês"
   assert.equal(R.chefeDoMes(e, "2026-12").hpMax, Math.round((2800 - 1760) * 0.3));
   assert.equal(R.liberacoes(e, "2026-11-28").length, 2);
 });
+
+test("modo simples: atrasadas, pagar em dia, mínimo da semana e XP do guardião", async () => {
+  const txt = await fs.readFile(new URL("./fixtures/lista-contas.txt", import.meta.url), "utf8");
+  const { contas, pagas } = R.lerListaContas(txt, "2026-11-28");
+  const e = { ...base([], { frequencia: "semanal", diaPagamento: 5, renda: 700, minimoSemana: 50, comecouEm: "2026-11-28", inicio: "2026-11" }), contas, pagas };
+  // sem dia fixo vence no fim do mês
+  assert.ok(R.ocorrencias(e, "2026-12-01", "2026-12-31").some((o) => o.conta.nome === "Luz" && o.venc === "2026-12-31"));
+  // 2/12: luz de novembro (até 30/11) e imposto do dia 1 não pagos = atrasadas; HP cai
+  assert.deepEqual(R.contasAtrasadas(e, "2026-12-02").map((o) => o.conta.nome), ["Luz", "Imposto local"]);
+  assert.equal(R.hpGuardiao(e, "2026-12-02"), 50);
+  e.pagas[R.contasAtrasadas(e, "2026-12-02")[0].chave] = "2026-11-30";
+  // paga no dia: em dia, +20 XP
+  const imposto = R.ocorrencias(e, "2026-12-01", "2026-12-01")[0];
+  e.pagas[imposto.chave] = "2026-12-01";
+  assert.equal(R.situacao(R.ocorrencias(e, "2026-12-01", "2026-12-01")[0], "2026-12-02", "2026-11-28"), "paga");
+  assert.equal(R.hpGuardiao(e, "2026-12-02"), 100);
+  // guardar o mínimo na semana de 30/11
+  e.movs.push({ id: "g", data: "2026-12-04", tipo: "aporte", pilar: "reserva", valor: 60, nota: "" });
+  const ss = R.semanasGuardar(e, "2026-12-06");
+  const w = ss.find((x) => x.ini === "2026-11-30");
+  assert.equal(w.ok, true);
+  assert.equal(R.sequenciaSemanas(e, "2026-12-06"), 1);
+  // semana do aluguel: sobra negativa = mínimo dispensado
+  assert.equal(R.semanasGuardar(e, "2026-12-16").find((x) => x.ini === "2026-12-14").dispensada, true);
+  // passe de dezembro (pago em 28/11) conta 20 XP; imposto 20; guardado 60; mínimo 50
+  assert.equal(R.xpGuardiao(e, "2026-12-06"), 20 + 20 + 20 + 60 + 50); // passe pago antes, luz, imposto, £60 guardados, mínimo
+  assert.equal(R.saldoReserva(e), 60);
+  assert.equal(R.estagioGuardiao(R.nivelGuardiao(0)), 0);
+  assert.equal(R.estagioGuardiao(8), 1);
+});
