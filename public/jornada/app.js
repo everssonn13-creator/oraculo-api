@@ -392,8 +392,11 @@ function renderSaldo() {
     <div class="saldo-linha"><div class="reserva-num">${dinheiro(cob.saldo)}</div><button class="botao mini sec" data-acao="saldo">🏦 Atualizar</button></div>
     ${cob.aReceber ? `<p class="muted" style="margin:0 0 4px;font-size:13px">+ ${dinheiro(cob.aReceber)} a receber = <b>${dinheiro(cob.saldo + cob.aReceber)}</b></p>` : ""}
     <p style="margin:6px 0 4px">${cob.garantidas.length ? `🛡️ Garante <b>${cob.garantidas.length} conta(s)</b> até <b>${dataBR(cob.ate).slice(0, 5)}</b>.` : "Ainda não garante a próxima conta."}
-    ${cob.descoberta ? ` Falta <b class="neg">${dinheiro(cob.faltou)}</b> para ${esc(cob.descoberta.conta.nome)} (${dataBR(cob.descoberta.venc).slice(0, 5)}).` : " Todas as contas dos próximos 45 dias estão garantidas! 🎉"}</p>
-    ${cob.proximaEntrada ? `<p class="muted" style="margin:0;font-size:13px">${cob.livre >= 0 ? `Livre até ${diaSemana(cob.proximaEntrada)} ${dataBR(cob.proximaEntrada).slice(0, 5)}: <b class="pos">${dinheiro(cob.livre)}</b>${cob.livre >= 1 ? " → dá para guardar." : ""}` : `Até ${diaSemana(cob.proximaEntrada)} ${dataBR(cob.proximaEntrada).slice(0, 5)} faltam <b class="neg">${dinheiro(-cob.livre)}</b> para as contas. Segure os gastos.`}</p>` : ""}
+    ${!cob.descoberta ? " Todas as contas dos próximos 45 dias estão garantidas! 🎉" : ""}</p>
+    <p class="muted" style="margin:0;font-size:13px">${cob.faltaLivre
+      ? `Livre para guardar: <b>${dinheiro(0)}</b>. Segure esse dinheiro: em ${dataBR(cob.faltaLivre.conta.venc).slice(0, 5)}, depois de pagar ${esc(cob.faltaLivre.conta.conta.nome)}, a conta fica <b class="neg" style="white-space:nowrap">−${dinheiro(cob.faltaLivre.valor)}</b>.`
+      : `Livre para guardar: <b class="pos">${dinheiro(cob.livre)}</b> — pagando todas as contas até ${dataBR(cob.ateLivre).slice(0, 5)}, nunca falta.`}
+      ${cob.estimado ? "<br><small>Semanas sem recebimento informado usam os seus últimos valores.</small>" : ""}</p>
     ${listaEnt}`;
 }
 

@@ -640,10 +640,31 @@ export function cobertura(estado, hoje = hojeISO()) {
     if (resto + 0.001 >= o.valor) { resto -= o.valor; garantidas.push(o); } else { descoberta = o; faltou = o.valor - resto; break; }
   }
   const proxEntrada = ents.find((x) => x.quando > hoje)?.quando || proximoPagamento(estado, hoje);
-  const ateProx = pend.filter((o) => o.venc < proxEntrada).reduce((t, o) => t + o.valor, 0);
   const aReceber = ents.reduce((t, x) => t + Number(x.valor), 0);
+  // Livre: simula o saldo dia a dia pelos próximos 30 dias (recebimento entra antes das contas do mesmo dia).
+  // Semanas sem recebimento informado usam os últimos valores informados (estimativa). O ponto mais baixo é o que dá para guardar.
+  const ateLivre = somarDias(hoje, 30);
+  const previstos = [...ents];
+  for (const quem of ["eu", "esposa"]) {
+    const doTipo = (estado.entradas || []).filter((x) => x.quem === quem).sort((a, b) => a.data.localeCompare(b.data));
+    let base = doTipo[doTipo.length - 1];
+    if (!base && quem === "eu" && Number(estado.perfil.renda) > 0) base = { valor: Number(estado.perfil.renda), data: somarDias(proximoPagamento(estado, hoje), -7) };
+    if (!base) continue;
+    for (let d = somarDias(base.data, 7); d <= ateLivre; d = somarDias(d, 7)) if (d > hoje) previstos.push({ quando: d, valor: base.valor, estimada: true });
+  }
+  const estimado = previstos.some((x) => x.estimada);
+  const eventos = [...previstos.filter((x) => x.quando <= ateLivre).map((x) => ({ data: x.quando, ordem: 0, valor: Number(x.valor) })),
+    ...pend.filter((o) => o.venc <= ateLivre).map((o) => ({ data: o.venc, ordem: 1, valor: -o.valor, conta: o }))]
+    .sort((x, y) => x.data.localeCompare(y.data) || x.ordem - y.ordem);
+  let corrente = c.saldo, minimo = c.saldo, apertoEm = null, primeiraFalta = null;
+  for (const ev of eventos) {
+    corrente += ev.valor;
+    if (corrente < minimo) { minimo = corrente; apertoEm = ev.conta || apertoEm; }
+    if (corrente < -0.001 && !primeiraFalta) primeiraFalta = ev.conta;
+  }
   return { saldo: c.saldo, em: c.em, aReceber, garantidas, chaves: new Set(garantidas.map((o) => o.chave)), descoberta, faltou,
-    ate: garantidas.length ? garantidas[garantidas.length - 1].venc : null, proximaEntrada: proxEntrada, livre: c.saldo - ateProx };
+    ate: garantidas.length ? garantidas[garantidas.length - 1].venc : null, proximaEntrada: proxEntrada,
+    ateLivre, estimado, livre: Math.max(0, Math.floor(minimo * 100) / 100), faltaLivre: minimo < -0.001 ? { valor: -minimo, conta: primeiraFalta } : null, apertoEm };
 }
 
 // ---------- Criaturas extras: ganhas com desafios de hábito ----------

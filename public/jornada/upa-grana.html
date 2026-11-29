@@ -1121,10 +1121,31 @@ function cobertura(estado, hoje = hojeISO()) {
     if (resto + 0.001 >= o.valor) { resto -= o.valor; garantidas.push(o); } else { descoberta = o; faltou = o.valor - resto; break; }
   }
   const proxEntrada = ents.find((x) => x.quando > hoje)?.quando || proximoPagamento(estado, hoje);
-  const ateProx = pend.filter((o) => o.venc < proxEntrada).reduce((t, o) => t + o.valor, 0);
   const aReceber = ents.reduce((t, x) => t + Number(x.valor), 0);
+  // Livre: simula o saldo dia a dia pelos próximos 30 dias (recebimento entra antes das contas do mesmo dia).
+  // Semanas sem recebimento informado usam os últimos valores informados (estimativa). O ponto mais baixo é o que dá para guardar.
+  const ateLivre = somarDias(hoje, 30);
+  const previstos = [...ents];
+  for (const quem of ["eu", "esposa"]) {
+    const doTipo = (estado.entradas || []).filter((x) => x.quem === quem).sort((a, b) => a.data.localeCompare(b.data));
+    let base = doTipo[doTipo.length - 1];
+    if (!base && quem === "eu" && Number(estado.perfil.renda) > 0) base = { valor: Number(estado.perfil.renda), data: somarDias(proximoPagamento(estado, hoje), -7) };
+    if (!base) continue;
+    for (let d = somarDias(base.data, 7); d <= ateLivre; d = somarDias(d, 7)) if (d > hoje) previstos.push({ quando: d, valor: base.valor, estimada: true });
+  }
+  const estimado = previstos.some((x) => x.estimada);
+  const eventos = [...previstos.filter((x) => x.quando <= ateLivre).map((x) => ({ data: x.quando, ordem: 0, valor: Number(x.valor) })),
+    ...pend.filter((o) => o.venc <= ateLivre).map((o) => ({ data: o.venc, ordem: 1, valor: -o.valor, conta: o }))]
+    .sort((x, y) => x.data.localeCompare(y.data) || x.ordem - y.ordem);
+  let corrente = c.saldo, minimo = c.saldo, apertoEm = null, primeiraFalta = null;
+  for (const ev of eventos) {
+    corrente += ev.valor;
+    if (corrente < minimo) { minimo = corrente; apertoEm = ev.conta || apertoEm; }
+    if (corrente < -0.001 && !primeiraFalta) primeiraFalta = ev.conta;
+  }
   return { saldo: c.saldo, em: c.em, aReceber, garantidas, chaves: new Set(garantidas.map((o) => o.chave)), descoberta, faltou,
-    ate: garantidas.length ? garantidas[garantidas.length - 1].venc : null, proximaEntrada: proxEntrada, livre: c.saldo - ateProx };
+    ate: garantidas.length ? garantidas[garantidas.length - 1].venc : null, proximaEntrada: proxEntrada,
+    ateLivre, estimado, livre: Math.max(0, Math.floor(minimo * 100) / 100), faltaLivre: minimo < -0.001 ? { valor: -minimo, conta: primeiraFalta } : null, apertoEm };
 }
 
 // ---------- Criaturas extras: ganhas com desafios de hábito ----------
@@ -2028,8 +2049,11 @@ function renderSaldo() {
     <div class="saldo-linha"><div class="reserva-num">${dinheiro(cob.saldo)}</div><button class="botao mini sec" data-acao="saldo">🏦 Atualizar</button></div>
     ${cob.aReceber ? `<p class="muted" style="margin:0 0 4px;font-size:13px">+ ${dinheiro(cob.aReceber)} a receber = <b>${dinheiro(cob.saldo + cob.aReceber)}</b></p>` : ""}
     <p style="margin:6px 0 4px">${cob.garantidas.length ? `🛡️ Garante <b>${cob.garantidas.length} conta(s)</b> até <b>${dataBR(cob.ate).slice(0, 5)}</b>.` : "Ainda não garante a próxima conta."}
-    ${cob.descoberta ? ` Falta <b class="neg">${dinheiro(cob.faltou)}</b> para ${esc(cob.descoberta.conta.nome)} (${dataBR(cob.descoberta.venc).slice(0, 5)}).` : " Todas as contas dos próximos 45 dias estão garantidas! 🎉"}</p>
-    ${cob.proximaEntrada ? `<p class="muted" style="margin:0;font-size:13px">${cob.livre >= 0 ? `Livre até ${diaSemana(cob.proximaEntrada)} ${dataBR(cob.proximaEntrada).slice(0, 5)}: <b class="pos">${dinheiro(cob.livre)}</b>${cob.livre >= 1 ? " → dá para guardar." : ""}` : `Até ${diaSemana(cob.proximaEntrada)} ${dataBR(cob.proximaEntrada).slice(0, 5)} faltam <b class="neg">${dinheiro(-cob.livre)}</b> para as contas. Segure os gastos.`}</p>` : ""}
+    ${!cob.descoberta ? " Todas as contas dos próximos 45 dias estão garantidas! 🎉" : ""}</p>
+    <p class="muted" style="margin:0;font-size:13px">${cob.faltaLivre
+      ? `Livre para guardar: <b>${dinheiro(0)}</b>. Segure esse dinheiro: em ${dataBR(cob.faltaLivre.conta.venc).slice(0, 5)}, depois de pagar ${esc(cob.faltaLivre.conta.conta.nome)}, a conta fica <b class="neg" style="white-space:nowrap">−${dinheiro(cob.faltaLivre.valor)}</b>.`
+      : `Livre para guardar: <b class="pos">${dinheiro(cob.livre)}</b> — pagando todas as contas até ${dataBR(cob.ateLivre).slice(0, 5)}, nunca falta.`}
+      ${cob.estimado ? "<br><small>Semanas sem recebimento informado usam os seus últimos valores.</small>" : ""}</p>
     ${listaEnt}`;
 }
 

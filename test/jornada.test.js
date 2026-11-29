@@ -228,3 +228,19 @@ test("saldo da conta garante contas em ordem e libera desafios de criaturas", as
   e.movs.push({ id: "g", data: "2026-11-29", tipo: "aporte", pilar: "reserva", valor: 60, nota: "" });
   assert.equal(Object.fromEntries(R.desafiosCaptura(e, "2026-11-29").map((x) => [x.id, x])).rendafixa.ok, true);
 });
+
+test("livre para guardar olha 30 dias à frente com recebimentos estimados", async () => {
+  const txt = await fs.readFile(new URL("./fixtures/lista-contas.txt", import.meta.url), "utf8");
+  const { contas, pagas } = R.lerListaContas(txt, "2026-11-28");
+  const e = { ...base([], { frequencia: "semanal", diaPagamento: 5, comecouEm: "2026-11-29", inicio: "2026-11" }), contas, pagas };
+  e.entradas = [{ id: "a", quem: "eu", valor: 300, data: "2026-12-04" }, { id: "b", quem: "esposa", valor: 100, data: "2026-12-05" }];
+  e.conta = { saldo: 300, em: "2026-11-29" };
+  const apertado = R.cobertura(e, "2026-11-29");
+  assert.equal(apertado.livre, 0);
+  assert.ok(apertado.faltaLivre.valor > 0);
+  assert.equal(apertado.estimado, true);
+  e.conta.saldo = 5000;
+  const folgado = R.cobertura(e, "2026-11-29");
+  assert.equal(folgado.faltaLivre, null);
+  assert.ok(folgado.livre > 0 && folgado.livre <= 5000);
+});
