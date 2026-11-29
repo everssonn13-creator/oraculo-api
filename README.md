@@ -13,16 +13,18 @@ Três produtos no mesmo servidor Express:
 
 Jogo para criar o hábito de guardar e investir. Cada pilar dos seus investimentos é uma criatura do seu time (até 6):
 
+Criaturas originais em pixel art (`public/jornada/sprites.js`):
+
 | Criatura | Pilar | Tipo |
 |---|---|---|
-| 🐢 Cascudo → Casco-Forte → Muralha Ancestral | Reserva de emergência | Escudo |
-| 🦫 Castorzinho → Castor Construtor → Castor Barragem | Renda fixa | Juros |
-| 🐮 Bezerrim → 🐃 Novilho Bravo → 🐂 Touro Dourado | Ações | Fogo |
-| 🐛 Larvinha → 🐝 Operária → Rainha da Colmeia | Fundos imobiliários | Renda |
-| 🐥 Filhote Errante → 🦅 Águia Viajante → Águia Global | Exterior | Vento |
-| 🌱 Brotinho → 🌿 Árvore Sábia → 🌳 Carvalho Milenar | Longo prazo / Previdência | Natureza |
-| 🦎 Lagartix → 🐲 Dragão Volátil → 🐉 Dragão Lendário | Cripto (opcional) | Caos |
-| 🐴 Potrinho → 🦄 Unicórnio → Unicórnio Alado | Metas e sonhos (opcional) | Sonho |
+| Pedrisco → Bastião → Égide, o Titã | Reserva de emergência | Escudo |
+| Gotícula → Maré Constante → Leviatã dos Juros | Renda fixa | Juros |
+| Fagulha → Ígneo → Fênix Rubra | Ações | Fogo |
+| Tijolim → Torre Viva → Cidadela | Fundos imobiliários | Renda |
+| Brisa → Grifo Errante → Rei da Tempestade | Exterior | Vento |
+| Semente Antiga → Druida-Tronco → Ent Milenar | Longo prazo / Previdência | Natureza |
+| Glitch → Wyrm Volátil → Dragão do Caos | Cripto (opcional) | Caos |
+| Estrelinha → Arauto → Celestial | Metas e sonhos (opcional) | Sonho |
 
 - **Ovo → nascimento**: o primeiro aporte num pilar choca o ovo.
 - **Nível** = saldo do pilar (nível L exige R$ 10 × L²: R$ 1 mil = nv 10, R$ 10 mil = nv 31, R$ 100 mil = nv 100). Evolui no nv 16 e no nv 36.

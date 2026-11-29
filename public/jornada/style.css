@@ -352,3 +352,15 @@ img.px, span.px { image-rendering: pixelated; image-rendering: crisp-edges; widt
 .ficha-evo small { font-size: 10px; max-width: 70px; text-align: center; }
 .ficha-evo .sombra img { filter: brightness(0); opacity: .75; }
 .ficha-evo em { font-style: normal; font-size: 11px; color: var(--gb-ouro); }
+
+.px.mini { width: 40px !important; height: 40px !important; filter: none; }
+.toast .px.mini { width: 32px !important; height: 32px !important; }
+.avatar .px { width: 60px; height: 60px; }
+.professor .avatar .px { width: 44px; height: 44px; }
+.evento .bicho .px { width: 192px !important; height: 192px !important; }
+.evento .bicho.piscando .px { animation: pisca .18s steps(2) infinite; }
+.evento .bicho.piscando { animation: none; }
+.escolha-pilar .px.mini { margin: 0 auto; }
+.slot-sprite .px { width: 72px !important; height: 72px !important; }
+.ficha-evo .px { width: 52px !important; height: 52px !important; }
+.logo .px { width: 30px; height: 30px; }

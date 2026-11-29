@@ -2,14 +2,14 @@
 
 // ---------- Criaturas (uma por pilar de investimento) ----------
 export const ESPECIES = {
-  reserva:     { pilar: "Reserva de emergência", tipo: "Escudo",  cor: "#4f8cff", formas: ["🐢", "🐢", "🐢"], nomes: ["Cascudo", "Casco-Forte", "Muralha Ancestral"], dica: "Dinheiro com liquidez diária para imprevistos." },
-  rendafixa:   { pilar: "Renda fixa",            tipo: "Juros",   cor: "#22c3a6", formas: ["🦫", "🦫", "🦫"], nomes: ["Castorzinho", "Castor Construtor", "Castor Barragem"], dica: "Tesouro, CDB, LCI/LCA: constrói devagar e sempre." },
-  acoes:       { pilar: "Ações",                 tipo: "Fogo",    cor: "#ff7a3d", formas: ["🐮", "🐃", "🐂"], nomes: ["Bezerrim", "Novilho Bravo", "Touro Dourado"], dica: "Sócio de empresas: oscila, mas cresce no longo prazo." },
-  fiis:        { pilar: "Fundos imobiliários",   tipo: "Renda",   cor: "#f5c518", formas: ["🐛", "🐝", "🐝"], nomes: ["Larvinha", "Operária", "Rainha da Colmeia"], dica: "Imóveis em cotas que pagam 'mel' (rendimento) todo mês." },
-  exterior:    { pilar: "Exterior",              tipo: "Vento",   cor: "#a070ff", formas: ["🐥", "🦅", "🦅"], nomes: ["Filhote Errante", "Águia Viajante", "Águia Global"], dica: "Dólar e mercados de fora: protege contra riscos do Brasil." },
-  previdencia: { pilar: "Longo prazo / Previdência", tipo: "Natureza", cor: "#5cc65c", formas: ["🌱", "🌿", "🌳"], nomes: ["Brotinho", "Árvore Sábia", "Carvalho Milenar"], dica: "O que você planta hoje para colher na aposentadoria." },
-  cripto:      { pilar: "Cripto",                tipo: "Caos",    cor: "#ff5fa2", formas: ["🦎", "🐲", "🐉"], nomes: ["Lagartix", "Dragão Volátil", "Dragão Lendário"], dica: "Alto risco: mantenha uma fatia pequena." },
-  sonhos:      { pilar: "Metas e sonhos",        tipo: "Sonho",   cor: "#ff9ad5", formas: ["🐴", "🦄", "🦄"], nomes: ["Potrinho", "Unicórnio", "Unicórnio Alado"], dica: "Viagem, carro, casa: metas com data marcada." }
+  reserva:     { pilar: "Reserva de emergência", tipo: "Escudo",  cor: "#4f8cff", formas: ["🪨", "🛡️", "🏰"], nomes: ["Pedrisco", "Bastião", "Égide, o Titã"], dica: "Dinheiro com liquidez diária para imprevistos. Égide protege o reino de qualquer emergência." },
+  rendafixa:   { pilar: "Renda fixa",            tipo: "Juros",   cor: "#22c3a6", formas: ["💧", "🌊", "🐋"], nomes: ["Gotícula", "Maré Constante", "Leviatã dos Juros"], dica: "Tesouro, CDB, LCI/LCA: gota a gota, os juros viram oceano." },
+  acoes:       { pilar: "Ações",                 tipo: "Fogo",    cor: "#ff7a3d", formas: ["🔥", "😈", "🐦‍🔥"], nomes: ["Fagulha", "Ígneo", "Fênix Rubra"], dica: "Sócio de empresas: queima e renasce nas crises, mas sobe no longo prazo." },
+  fiis:        { pilar: "Fundos imobiliários",   tipo: "Renda",   cor: "#f5c518", formas: ["🧱", "🗼", "🏯"], nomes: ["Tijolim", "Torre Viva", "Cidadela"], dica: "Imóveis em cotas: cada janela da Cidadela paga aluguel todo mês." },
+  exterior:    { pilar: "Exterior",              tipo: "Vento",   cor: "#a070ff", formas: ["🌬️", "🦅", "🌪️"], nomes: ["Brisa", "Grifo Errante", "Rei da Tempestade"], dica: "Dólar e mercados de fora: voa por cima dos riscos de um só país." },
+  previdencia: { pilar: "Longo prazo / Previdência", tipo: "Natureza", cor: "#5cc65c", formas: ["🌰", "🌳", "🌲"], nomes: ["Semente Antiga", "Druida-Tronco", "Ent Milenar"], dica: "O que você planta hoje, o Ent colhe na sua aposentadoria." },
+  cripto:      { pilar: "Cripto",                tipo: "Caos",    cor: "#ff5fa2", formas: ["👾", "🐲", "🐉"], nomes: ["Glitch", "Wyrm Volátil", "Dragão do Caos"], dica: "Alto risco: poderoso e imprevisível. Mantenha uma fatia pequena." },
+  sonhos:      { pilar: "Metas e sonhos",        tipo: "Sonho",   cor: "#ff9ad5", formas: ["⭐", "😇", "✨"], nomes: ["Estrelinha", "Arauto", "Celestial"], dica: "Viagem, carro, casa: metas com data marcada." }
 };
 export const TIME_PADRAO = ["reserva", "rendafixa", "acoes", "fiis", "exterior", "previdencia"];
 export const TAMANHO_TIME = 6;

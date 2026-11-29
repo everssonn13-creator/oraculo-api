@@ -1,4 +1,5 @@
 import * as R from "./regras.js";
+import * as S from "./sprites.js";
 
 const { ESPECIES, dinheiro, lerNumero } = R;
 const CHAVE = "upagrana:v1";
@@ -142,7 +143,7 @@ function compararEventos(antes) {
     const ea = R.estagioPorNivel(a), ed = R.estagioPorNivel(d);
     if (ea === -1 && ed >= 0) fila.push({ tipo: "chocou", id, est: ed });
     else if (ed > ea) fila.push({ tipo: "evoluiu", id, de: ea, para: ed });
-    else if (d > a) toast(ESPECIES[id].formas[Math.max(0, ed)], `${R.nomeAtual(id, R.saldoParaNivel(d))} subiu para o nível ${d}!`);
+    else if (d > a) toast(imgSprite(id, Math.max(0, ed), "mini"), `${R.nomeAtual(id, R.saldoParaNivel(d))} subiu para o nível ${d}!`);
     else toast("💢", `${R.nomeAtual(id, R.saldoParaNivel(Math.max(d, 1)))} caiu para o nível ${d}.`);
   }
   if (!antes.chefinho && depois.chefinho && R.ehSemanal(estado)) {
@@ -182,16 +183,16 @@ function mostrarEvento(ev) {
     let html = "";
     if (ev.tipo === "chocou") {
       const e = ESPECIES[ev.id];
-      html = palco("🥚", "piscando") + `<h2>O ovo está chocando...</h2><p>&nbsp;</p>`;
+      html = palco(imgSprite(ev.id, -1), "piscando") + `<h2>O ovo está chocando...</h2><p>&nbsp;</p>`;
       setTimeout(() => {
-        box.innerHTML = palco(e.formas[ev.est], "surge") + `<h2>${esc(e.nomes[ev.est])} nasceu!</h2><p>Tipo ${esc(e.tipo)} · guardião de ${esc(e.pilar)}</p><button class="botao">Bem-vindo ao time!</button>`;
+        box.innerHTML = palco(imgSprite(ev.id, ev.est), "surge") + `<h2>${esc(e.nomes[ev.est])} nasceu!</h2><p>Tipo ${esc(e.tipo)} · guardião de ${esc(e.pilar)}</p><button class="botao">Bem-vindo ao time!</button>`;
         confete(); fecharCom(box, resolve);
       }, 1600);
     } else if (ev.tipo === "evoluiu") {
       const e = ESPECIES[ev.id];
-      html = palco(e.formas[ev.de], "piscando") + `<h2>O quê? ${esc(e.nomes[ev.de])} está evoluindo!</h2><p>&nbsp;</p>`;
+      html = palco(imgSprite(ev.id, ev.de), "piscando") + `<h2>O quê? ${esc(e.nomes[ev.de])} está evoluindo!</h2><p>&nbsp;</p>`;
       setTimeout(() => {
-        box.innerHTML = palco(e.formas[ev.para], "surge e" + ev.para) + `<h2>${esc(e.nomes[ev.de])} evoluiu para ${esc(e.nomes[ev.para])}!</h2><p>Seu pilar de ${esc(e.pilar.toLowerCase())} ficou mais forte.</p><button class="botao">Incrível!</button>`;
+        box.innerHTML = palco(imgSprite(ev.id, ev.para), "surge") + `<h2>${esc(e.nomes[ev.de])} evoluiu para ${esc(e.nomes[ev.para])}!</h2><p>Seu pilar de ${esc(e.pilar.toLowerCase())} ficou mais forte.</p><button class="botao">Incrível!</button>`;
         confete(); fecharCom(box, resolve);
       }, 2200);
     } else if (ev.tipo === "chefe") {
@@ -229,7 +230,7 @@ function confete() {
 function toast(icone, texto) {
   const t = document.createElement("div");
   t.className = "toast";
-  t.innerHTML = `<span>${icone}</span>${esc(texto)}`;
+  t.innerHTML = `<span>${icone}</span>${esc(texto)}`; // ícone é emoji ou <img> gerado aqui
   $("#toasts").appendChild(t);
   setTimeout(() => t.remove(), 3300);
 }
@@ -246,39 +247,29 @@ function render() {
 
 // Sprite pixelado: desenha o emoji pequeno num canvas e amplia sem suavizar (visual de jogo retrô)
 const cacheSprites = new Map();
-function pixel(emoji, coroa = false) {
-  const k = emoji + (coroa ? "+" : "");
+// URL de imagem do sprite pixelado (est = -1 é o ovo)
+function spriteURL(id, est) {
+  const k = id + est;
   if (cacheSprites.has(k)) return cacheSprites.get(k);
   let url = "";
   try {
     const c = document.createElement("canvas");
-    c.width = c.height = 28;
+    c.width = c.height = 24;
     const g = c.getContext("2d");
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = '21px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-    g.fillText(emoji, 14, 16);
-    if (coroa) { g.font = '9px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillText("👑", 22, 5); }
+    if (est < 0) S.desenharOvo(g, id); else S.desenhar(g, id, est);
     url = c.toDataURL();
   } catch {}
   cacheSprites.set(k, url);
   return url;
 }
+const imgSprite = (id, est, cls = "") => `<img class="px ${est < 0 ? "px-ovo" : "px-e" + est} ${cls}" src="${spriteURL(id, est)}" alt="${esc(est < 0 ? "Ovo" : ESPECIES[id].nomes[est])}" style="--cor:${ESPECIES[id].cor}">`;
 function spritePx(id, saldo, cls = "") {
-  const e = ESPECIES[id], n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
-  const emoji = est < 0 ? "🥚" : e.formas[est];
+  const est = R.estagioPorNivel(R.nivelPorSaldo(saldo));
   const en = est < 0 ? null : R.energia(estado, id);
-  const url = pixel(emoji, est === 2);
-  const classes = `px ${cls} ${est < 0 ? "px-ovo" : "px-e" + est} ${en && en.pct < 50 ? "px-fome" : ""}`;
-  return url ? `<img class="${classes}" src="${url}" alt="${esc(est < 0 ? "Ovo" : e.nomes[est])}" style="--cor:${e.cor}">` : `<span class="${classes}">${emoji}</span>`;
+  return imgSprite(id, est, `${cls} ${en && en.pct < 50 ? "px-fome" : ""}`);
 }
 
-function spriteHTML(id, saldo, extra = "") {
-  const e = ESPECIES[id];
-  const n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
-  if (est < 0) return `<div class="forma ovo ${extra}">🥚</div>`;
-  const en = R.energia(estado, id);
-  return `<div class="forma e${est} ${en && en.pct < 50 ? "fome" : ""} ${extra}">${e.formas[est]}</div>`;
-}
+function spriteHTML(id, saldo, extra = "") { return spritePx(id, saldo, extra); }
 
 function renderInicio() {
   const p = estado.perfil;
@@ -290,7 +281,7 @@ function renderInicio() {
   const insig = Object.keys(estado.insignias).length;
   const lider = [...estado.time].sort((a, b) => R.saldos(estado)[b] - R.saldos(estado)[a])[0];
   const sLider = R.saldos(estado)[lider] || 0;
-  const avatar = sLider > 0 ? ESPECIES[lider].formas[R.estagioPorNivel(R.nivelPorSaldo(sLider))] : "🧢";
+  const avatar = sLider > 0 ? imgSprite(lider, R.estagioPorNivel(R.nivelPorSaldo(sLider)), "pula") : "🧢";
 
   $("#card-treinador").innerHTML = `
     <div class="avatar">${avatar}</div>
@@ -562,7 +553,7 @@ function modalMov(tipoInicial = "aporte", pilarInicial = null) {
     <div class="escolha-pilar" id="esc-pilar">${estado.time.map((id) => {
       const e = ESPECIES[id], s = R.saldos(estado)[id];
       const est = R.estagioPorNivel(R.nivelPorSaldo(s));
-      return `<button data-pilar="${id}" style="--cor:${e.cor}"><span>${est < 0 ? "🥚" : e.formas[est]}</span>${esc(e.pilar)}</button>`;
+      return `<button data-pilar="${id}" style="--cor:${e.cor}"><span>${imgSprite(id, est, "mini")}</span>${esc(e.pilar)}</button>`;
     }).join("")}</div>
     <div class="duas">
       <label class="campo"><span id="rot-valor">Valor (${R.simboloMoeda()})</span><input id="f-valor" inputmode="decimal" placeholder="0" autocomplete="off"></label>
@@ -647,7 +638,7 @@ function modalCriatura(id) {
         <div><span>ENERGIA</span><b>${en ? (en.dias === 0 ? "aporte hoje" : `último aporte há ${en.dias}d`) : "—"}</b></div>
         <div><span>EVOLUÇÃO</span><b>${pr ? `Nv${pr.alvoNivel} · ${pr.meses ? `~${pr.meses} ${pr.meses === 1 ? "mês" : "meses"}` : `faltam ${dinheiro(pr.falta)}`}` : "forma final"}</b></div>
       </div>
-      <div class="ficha-evo">${e.formas.map((f, i) => `<span class="${i > est ? "sombra" : ""}" title="${esc(i > est ? "???" : e.nomes[i])}"><img class="px" src="${pixel(f, i === 2)}" alt=""><small>${i > est ? "???" : esc(e.nomes[i])}</small></span>${i < 2 ? `<em>Nv${R.EVOLUCOES[i]}▸</em>` : ""}`).join("")}</div>
+      <div class="ficha-evo">${e.formas.map((f, i) => `<span class="${i > est ? "sombra" : ""}" title="${esc(i > est ? "???" : e.nomes[i])}">${imgSprite(id, i)}<small>${i > est ? "???" : esc(e.nomes[i])}</small></span>${i < 2 ? `<em>Nv${R.EVOLUCOES[i]}▸</em>` : ""}`).join("")}</div>
       <div class="caixa-texto pequena">${esc(e.dica)}</div>
     </div>
     <div class="acoes-grade">
@@ -664,7 +655,7 @@ function modalTime() {
   let sel = [...estado.time];
   abrirModal(`<h3>Monte seu time (até 6)</h3>
     <p class="muted" style="margin-top:-6px">Cada criatura é um pilar dos seus investimentos. As que saírem do time continuam com o saldo guardado.</p>
-    <div class="escolha-pilar" id="esc-time">${Object.entries(ESPECIES).map(([id, e]) => `<button data-id="${id}" style="--cor:${e.cor}"><span>${e.formas[2]}</span>${esc(e.pilar)}</button>`).join("")}</div>
+    <div class="escolha-pilar" id="esc-time">${Object.entries(ESPECIES).map(([id, e]) => `<button data-id="${id}" style="--cor:${e.cor}"><span>${imgSprite(id, 2, "mini")}</span>${esc(e.pilar)}</button>`).join("")}</div>
     <div class="previa" id="cont"></div>
     <div class="rodape-botoes"><button class="botao" id="salvar-time">Salvar time</button></div>`, (el) => {
     const upd = () => {
@@ -843,6 +834,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#mod
 
 // ================= Início =================
 aplicarTema();
+$(".logo").innerHTML = imgSprite("reserva", 2);
 render();
 checarInsignias([]);
 baixarServidor().then(() => { if (!estado.perfil.renda && !estado.movs.length) modalConfig(true); });

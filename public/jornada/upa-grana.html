@@ -365,6 +365,18 @@ img.px, span.px { image-rendering: pixelated; image-rendering: crisp-edges; widt
 .ficha-evo .sombra img { filter: brightness(0); opacity: .75; }
 .ficha-evo em { font-style: normal; font-size: 11px; color: var(--gb-ouro); }
 
+.px.mini { width: 40px !important; height: 40px !important; filter: none; }
+.toast .px.mini { width: 32px !important; height: 32px !important; }
+.avatar .px { width: 60px; height: 60px; }
+.professor .avatar .px { width: 44px; height: 44px; }
+.evento .bicho .px { width: 192px !important; height: 192px !important; }
+.evento .bicho.piscando .px { animation: pisca .18s steps(2) infinite; }
+.evento .bicho.piscando { animation: none; }
+.escolha-pilar .px.mini { margin: 0 auto; }
+.slot-sprite .px { width: 72px !important; height: 72px !important; }
+.ficha-evo .px { width: 52px !important; height: 52px !important; }
+.logo .px { width: 30px; height: 30px; }
+
 </style>
 </head>
 <body>
@@ -460,14 +472,14 @@ const R = (() => {
 
 // ---------- Criaturas (uma por pilar de investimento) ----------
 const ESPECIES = {
-  reserva:     { pilar: "Reserva de emergência", tipo: "Escudo",  cor: "#4f8cff", formas: ["🐢", "🐢", "🐢"], nomes: ["Cascudo", "Casco-Forte", "Muralha Ancestral"], dica: "Dinheiro com liquidez diária para imprevistos." },
-  rendafixa:   { pilar: "Renda fixa",            tipo: "Juros",   cor: "#22c3a6", formas: ["🦫", "🦫", "🦫"], nomes: ["Castorzinho", "Castor Construtor", "Castor Barragem"], dica: "Tesouro, CDB, LCI/LCA: constrói devagar e sempre." },
-  acoes:       { pilar: "Ações",                 tipo: "Fogo",    cor: "#ff7a3d", formas: ["🐮", "🐃", "🐂"], nomes: ["Bezerrim", "Novilho Bravo", "Touro Dourado"], dica: "Sócio de empresas: oscila, mas cresce no longo prazo." },
-  fiis:        { pilar: "Fundos imobiliários",   tipo: "Renda",   cor: "#f5c518", formas: ["🐛", "🐝", "🐝"], nomes: ["Larvinha", "Operária", "Rainha da Colmeia"], dica: "Imóveis em cotas que pagam 'mel' (rendimento) todo mês." },
-  exterior:    { pilar: "Exterior",              tipo: "Vento",   cor: "#a070ff", formas: ["🐥", "🦅", "🦅"], nomes: ["Filhote Errante", "Águia Viajante", "Águia Global"], dica: "Dólar e mercados de fora: protege contra riscos do Brasil." },
-  previdencia: { pilar: "Longo prazo / Previdência", tipo: "Natureza", cor: "#5cc65c", formas: ["🌱", "🌿", "🌳"], nomes: ["Brotinho", "Árvore Sábia", "Carvalho Milenar"], dica: "O que você planta hoje para colher na aposentadoria." },
-  cripto:      { pilar: "Cripto",                tipo: "Caos",    cor: "#ff5fa2", formas: ["🦎", "🐲", "🐉"], nomes: ["Lagartix", "Dragão Volátil", "Dragão Lendário"], dica: "Alto risco: mantenha uma fatia pequena." },
-  sonhos:      { pilar: "Metas e sonhos",        tipo: "Sonho",   cor: "#ff9ad5", formas: ["🐴", "🦄", "🦄"], nomes: ["Potrinho", "Unicórnio", "Unicórnio Alado"], dica: "Viagem, carro, casa: metas com data marcada." }
+  reserva:     { pilar: "Reserva de emergência", tipo: "Escudo",  cor: "#4f8cff", formas: ["🪨", "🛡️", "🏰"], nomes: ["Pedrisco", "Bastião", "Égide, o Titã"], dica: "Dinheiro com liquidez diária para imprevistos. Égide protege o reino de qualquer emergência." },
+  rendafixa:   { pilar: "Renda fixa",            tipo: "Juros",   cor: "#22c3a6", formas: ["💧", "🌊", "🐋"], nomes: ["Gotícula", "Maré Constante", "Leviatã dos Juros"], dica: "Tesouro, CDB, LCI/LCA: gota a gota, os juros viram oceano." },
+  acoes:       { pilar: "Ações",                 tipo: "Fogo",    cor: "#ff7a3d", formas: ["🔥", "😈", "🐦‍🔥"], nomes: ["Fagulha", "Ígneo", "Fênix Rubra"], dica: "Sócio de empresas: queima e renasce nas crises, mas sobe no longo prazo." },
+  fiis:        { pilar: "Fundos imobiliários",   tipo: "Renda",   cor: "#f5c518", formas: ["🧱", "🗼", "🏯"], nomes: ["Tijolim", "Torre Viva", "Cidadela"], dica: "Imóveis em cotas: cada janela da Cidadela paga aluguel todo mês." },
+  exterior:    { pilar: "Exterior",              tipo: "Vento",   cor: "#a070ff", formas: ["🌬️", "🦅", "🌪️"], nomes: ["Brisa", "Grifo Errante", "Rei da Tempestade"], dica: "Dólar e mercados de fora: voa por cima dos riscos de um só país." },
+  previdencia: { pilar: "Longo prazo / Previdência", tipo: "Natureza", cor: "#5cc65c", formas: ["🌰", "🌳", "🌲"], nomes: ["Semente Antiga", "Druida-Tronco", "Ent Milenar"], dica: "O que você planta hoje, o Ent colhe na sua aposentadoria." },
+  cripto:      { pilar: "Cripto",                tipo: "Caos",    cor: "#ff5fa2", formas: ["👾", "🐲", "🐉"], nomes: ["Glitch", "Wyrm Volátil", "Dragão do Caos"], dica: "Alto risco: poderoso e imprevisível. Mantenha uma fatia pequena." },
+  sonhos:      { pilar: "Metas e sonhos",        tipo: "Sonho",   cor: "#ff9ad5", formas: ["⭐", "😇", "✨"], nomes: ["Estrelinha", "Arauto", "Celestial"], dica: "Viagem, carro, casa: metas com data marcada." }
 };
 const TIME_PADRAO = ["reserva", "rendafixa", "acoes", "fiis", "exterior", "previdencia"];
 const TAMANHO_TIME = 6;
@@ -1007,6 +1019,485 @@ function lerNumero(v) {
 
 return { ESPECIES, TIME_PADRAO, TAMANHO_TIME, EVOLUCOES, NIVEL_MAX, saldoParaNivel, nivelPorSaldo, estagioPorNivel, hojeISO, mesDe, somarMes, mesesEntre, semanaISO, inicioSemana, somarDias, estadoInicial, efeitoNoSaldo, saldos, patrimonio, SEMANAS_POR_MES, DIAS_SEMANA, ehSemanal, pagamentosNoMes, temContas, contaAtiva, contasNoPeriodo, rendaNoPeriodo, rendaDoMes, rendaSemanal, custoDoMes, sobraDoMes, semanaReal, custoMensal, custoSemanal, sobraSemanal, liberacoes, lerListaContas, aporteLiquidoMes, taxaPoupanca, CHEFES, CHEFES_ESPECIAIS, chefeDoMes, CHEFINHOS, chefinhoDaSemana, historicoChefinhos, historicoChefes, sequenciaAte, sequenciaAtual, multiplicador, MISSOES, missoesDaSemana, progressoMissao, INSIGNIAS, insigniasConquistadas, xpTotal, xpParaNivelTreinador, nivelTreinador, tituloTreinador, energia, ritmoMensal, projecaoEvolucao, dicasProfessor, nomeAtual, MOEDAS, definirMoeda, simboloMoeda, dinheiro, lerNumero };
 })();
+const S = (() => {
+// Upa Grana — criaturas originais em pixel art.
+// Cada sprite é desenhado pela metade esquerda (a última coluna é o centro) e espelhado.
+// Letras: b corpo · l luz · d sombra · a destaque · e olho · w brilho · g ouro · . vazio
+// O contorno é gerado automaticamente em volta dos pixels preenchidos.
+
+const PALETAS = {
+  reserva:     { b: "#6f86b8", l: "#a9c0ee", d: "#3e4f7e", a: "#5ff0ff", e: "#ffe066", w: "#ffffff", g: "#ffd34d", o: "#141a38" },
+  rendafixa:   { b: "#25aebd", l: "#8ff3f0", d: "#13697a", a: "#ffd34d", e: "#10142e", w: "#ffffff", g: "#ffd34d", o: "#0b2733" },
+  acoes:       { b: "#ff6a2b", l: "#ffd34d", d: "#b02a17", a: "#fff4b0", e: "#2a0a05", w: "#ffffff", g: "#ffe066", o: "#3a0c05" },
+  fiis:        { b: "#d49a4a", l: "#f6d38b", d: "#8a5a26", a: "#ffd34d", e: "#3cf0ff", w: "#ffffff", g: "#ffe066", o: "#2e1a08" },
+  exterior:    { b: "#9a7bff", l: "#d6c8ff", d: "#5b3fc4", a: "#7ff7ff", e: "#ffffff", w: "#ffffff", g: "#ffd34d", o: "#1c1240" },
+  previdencia: { b: "#5aa83c", l: "#a6e36a", d: "#2f6a24", a: "#8a5a2b", e: "#ffe066", w: "#ffffff", g: "#ff8fc8", o: "#132a0e" },
+  cripto:      { b: "#e0399a", l: "#ff9ad5", d: "#7a1458", a: "#59ff9c", e: "#59ff9c", w: "#ffffff", g: "#59ff9c", o: "#2a0620" },
+  sonhos:      { b: "#f4f0ff", l: "#ffffff", d: "#b9a8f0", a: "#ff9ad5", e: "#5b3fc4", w: "#ffffff", g: "#ffd34d", o: "#2c2160" }
+};
+
+// [estágio 0, 1, 2] — metade esquerda, centro na última coluna
+const DESENHOS = {
+  reserva: [
+    [
+      "...ddd",
+      "..dbll",
+      ".dbbll",
+      ".dbbbb",
+      "dbewbb",
+      "dbbbbb",
+      ".dbbaa",
+      "dd.dbb",
+      "...dbb",
+      "..dd.d"
+    ],
+    [
+      ".....ddd",
+      "....dbll",
+      "...dbbll",
+      "...dewbb",
+      "...dbbbb",
+      ".ddddbbb",
+      "dbblldbb",
+      "dbbbbdab",
+      "dbbbbdaa",
+      ".dbbddbb",
+      ".ddd.dbb",
+      "....dbbb",
+      "....dbdd",
+      "...ddd.."
+    ],
+    [
+      "........a.a",
+      ".......aaaa",
+      ".......dddd",
+      "......dbbll",
+      "......dbbll",
+      "......dewbb",
+      "......dbbbb",
+      "..ddddddbbb",
+      ".dbblllddbb",
+      "dbbbbbbdaaa",
+      "dbbbbbbdawa",
+      "dbbddbbdaab",
+      "dbbadbbdbbb",
+      "dbbbbb.ddbb",
+      ".dbbd..dbbb",
+      "..dd...dbbb",
+      ".......dbbd",
+      "......dbbd.",
+      ".....ddbd..",
+      ".....ddd..."
+    ]
+  ],
+  rendafixa: [
+    [
+      ".....l",
+      "....dl",
+      "...dbl",
+      "..dbll",
+      ".dbbll",
+      "dbbbbb",
+      "dbewbb",
+      "dbbbbb",
+      ".dbbaa",
+      "..dddd"
+    ],
+    [
+      "...d....",
+      "..dld...",
+      "..dbbddd",
+      ".dbbbbll",
+      ".dbewbbl",
+      ".dbbbbbb",
+      "..dbbbaa",
+      "...dbbbb",
+      "....dbbb",
+      "...dbbbd",
+      "..dbbbd.",
+      ".dbbbdbb",
+      ".dbbbbbb",
+      "..dddddd"
+    ],
+    [
+      "..d........",
+      "..dd....d..",
+      "...db..dad.",
+      "....dbdbad.",
+      ".....dbbbbb",
+      "....dbbllll",
+      "...dbbbbbll",
+      "...dbewbbbb",
+      "..ddbbbbbbb",
+      ".dlldbbbaaa",
+      "dll..dbbbbb",
+      "d.....dbbbb",
+      ".....dbbbdd",
+      "....dbbbd..",
+      "...dbbbd...",
+      "..dbbbbd...",
+      ".dbbd.dbd..",
+      ".dbd...dbbb",
+      "..dd....ddd"
+    ]
+  ],
+  acoes: [
+    [
+      ".....l",
+      "....dl",
+      "...dbl",
+      "..dbbl",
+      ".dbbll",
+      ".dbewl",
+      "dbbbbl",
+      "dbbbbb",
+      ".dbbbb",
+      "..dddd"
+    ],
+    [
+      ".d.....l",
+      ".dd...ll",
+      "..dd.dll",
+      "..ddbbll",
+      "...dbbbl",
+      "...dewbb",
+      "...dbbbb",
+      "..ddbbaa",
+      ".dbbdbbb",
+      "dbb.dbbb",
+      "d...dbbb",
+      "....dbdb",
+      "...dd.dd",
+      "..dd...."
+    ],
+    [
+      "..........l",
+      ".........ll",
+      "........dll",
+      "l......dbbl",
+      "ll.....dewb",
+      "lbl....dbbb",
+      "dbbl...ddaa",
+      "dbbbl..dbbb",
+      ".dbbbldbbbb",
+      ".ddbbbbbbll",
+      "..ddbbbbbll",
+      "...ddbbbbbb",
+      "....ddbbbbb",
+      ".....dbbbll",
+      "......dbbbb",
+      ".....dbbdbl",
+      "....dbbd.dl",
+      "...dll...ll",
+      "..ll.....l."
+    ]
+  ],
+  fiis: [
+    [
+      "..g...",
+      "..ddd.",
+      ".dbbbd",
+      ".dbllb",
+      ".dbewb",
+      ".dbbbb",
+      ".dbaab",
+      ".dbaab",
+      ".dbbbb",
+      ".dd.dd"
+    ],
+    [
+      "...g...g",
+      "..ddd.dd",
+      "..dbbdbb",
+      "..dbbbbb",
+      "..dbllll",
+      "..dbewbb",
+      "..dbbbbb",
+      "dd.dbbbb",
+      "dbddbaab",
+      ".dbdbaab",
+      "...dbaab",
+      "...dbbbb",
+      "...dbddd",
+      "..ddd..."
+    ],
+    [
+      "g.......g..",
+      "d.d.....d.d",
+      "ddd....dddd",
+      "dbd.....dbb",
+      "dbd.dd.ddbb",
+      "dbddbdddbbb",
+      "dbbbbbbblll",
+      "dbbbbbbblll",
+      "dbbaabbbewb",
+      "dbbaabbbbbb",
+      "dbbbbbbbbbb",
+      "dbbbbbbaabb",
+      "dbbaabbaabb",
+      "dbbaabbaabb",
+      "dbbbbbbbbbb",
+      "dbbbbbdaaaa",
+      "dbbbbbdaaaa",
+      "ddddddddddd"
+    ]
+  ],
+  exterior: [
+    [
+      "......",
+      "...ll.",
+      "..dlll",
+      ".dbbll",
+      ".dbewb",
+      "l.bbbb",
+      "ll.dbb",
+      ".ll.db",
+      "..l.dd",
+      ".....d"
+    ],
+    [
+      "........",
+      ".....ddd",
+      "....dbll",
+      "....dewb",
+      "...ddbba",
+      ".l..dbbb",
+      "lll.dbbb",
+      "dlll.dbb",
+      ".dlll.db",
+      "..dllldb",
+      "...dlldb",
+      "....d.db",
+      "......dd",
+      ".....dd."
+    ],
+    [
+      "......aa...",
+      ".......aa..",
+      "........ddd",
+      ".......dbll",
+      "a......dewb",
+      "aa....ddbba",
+      "lla...dbbbb",
+      "dllla.dbbbb",
+      "ddllla.dbbb",
+      ".ddllllddbb",
+      "..ddllllldb",
+      "...ddllllld",
+      "....ddlllld",
+      ".....ddlld.",
+      "......ddbbb",
+      ".......dbbb",
+      "......dbd.d",
+      ".....aa...a",
+      "....aa....."
+    ]
+  ],
+  previdencia: [
+    [
+      "...ll.",
+      "..dlll",
+      "..dl.l",
+      "...d.d",
+      "..ddaa",
+      ".daaaa",
+      "daewaa",
+      "daaaaa",
+      ".daaaa",
+      "..dddd"
+    ],
+    [
+      "..ll.lll",
+      ".lllllll",
+      "dllbllbl",
+      "dlbbbbbb",
+      ".dlbbbbl",
+      "..dddaaa",
+      "...daaaa",
+      "...daewa",
+      "...daaaa",
+      "..ddaaaa",
+      ".da.daaa",
+      "....daaa",
+      "...ddada",
+      "..dd.d.d"
+    ],
+    [
+      "...lll.llll",
+      "..lllllllll",
+      ".llblllblll",
+      "lllbblbbbbl",
+      "lbbbbbbbbbb",
+      "ldbbgbbbbgb",
+      ".ddbbbbbbbb",
+      "..dddbbbddd",
+      "....daaaaaa",
+      "...ddaewaaa",
+      "..dadaaaaaa",
+      ".da.daaaaaa",
+      "da..daaagaa",
+      "....daaaaaa",
+      "....daaaaaa",
+      "...ddaaadaa",
+      "..daddaad.d",
+      ".da..dad...",
+      ".....dd...."
+    ]
+  ],
+  cripto: [
+    [
+      "..d..a",
+      "..dd.a",
+      ".ddbbb",
+      ".dbbll",
+      "dbbeew",
+      "dbbbbb",
+      "a.dbbb",
+      ".dbbaa",
+      ".dbb.d",
+      "..dd.."
+    ],
+    [
+      ".d......",
+      ".dd.....",
+      "..dd.ddd",
+      "...ddbll",
+      "...dbewb",
+      "...dbbbb",
+      "d..ddbaa",
+      "dd.dbbbb",
+      "ddddbbbl",
+      ".dddbbbl",
+      "..ddbbbl",
+      "....dbbb",
+      "...dbd.d",
+      "..dd..dd"
+    ],
+    [
+      "..d.......a",
+      "..dd......a",
+      "...dd..dddd",
+      "....ddddbbl",
+      "d....ddbbll",
+      "dd...dbewbb",
+      "ddd..dbbbbb",
+      "dddd.ddbaaa",
+      "ddddd.dbbbb",
+      "dddddddbbbl",
+      ".ddddddbbll",
+      "..dddddbbbl",
+      "...ddddbbbb",
+      "....dddbbbl",
+      ".....dbbbbl",
+      "....dbbd.db",
+      "...dbbd...d",
+      "..ddd.....a",
+      ".a.......a."
+    ]
+  ],
+  sonhos: [
+    [
+      ".....g",
+      "....gg",
+      "...ggg",
+      "gggggg",
+      ".gggeg",
+      "..gggg",
+      "..gggg",
+      ".gg.gg",
+      ".g...g",
+      "......"
+    ],
+    [
+      "...ggggg",
+      "..g.....",
+      ".....ddd",
+      "....dbll",
+      "....dbew",
+      "...ddbbb",
+      "ll..dbaa",
+      "lll.dbbb",
+      "dlll.dbb",
+      ".dlll.db",
+      "..dlldbb",
+      "...ddbbb",
+      "....dbbb",
+      "...ddddd"
+    ],
+    [
+      "...ggggggg.",
+      "..g.......g",
+      "...........",
+      "........ddd",
+      ".......dbll",
+      ".......dbew",
+      "a.....ddbbb",
+      "ll....dbbaa",
+      "lll...dbbbb",
+      "dlll.dbbbgb",
+      ".dllldbbbbg",
+      "..dllldbbbb",
+      "...dllldbbb",
+      "....dlldbbb",
+      ".....ddbbbb",
+      "......dbbbb",
+      ".....dbbbbb",
+      "....dbbbbbb",
+      "...ddddddd."
+    ]
+  ]
+};
+
+const NOMES_EPICOS = {
+  reserva: ["Pedrisco", "Bastião", "Égide, o Titã"],
+  rendafixa: ["Gotícula", "Maré Constante", "Leviatã dos Juros"],
+  acoes: ["Fagulha", "Ígneo", "Fênix Rubra"],
+  fiis: ["Tijolim", "Torre Viva", "Cidadela"],
+  exterior: ["Brisa", "Grifo Errante", "Rei da Tempestade"],
+  previdencia: ["Semente Antiga", "Druida-Tronco", "Ent Milenar"],
+  cripto: ["Glitch", "Wyrm Volátil", "Dragão do Caos"],
+  sonhos: ["Estrelinha", "Arauto", "Celestial"]
+};
+
+// Monta a matriz completa (espelhada) de um desenho
+function matriz(meia) {
+  return meia.map((linha) => linha + linha.slice(0, -1).split("").reverse().join(""));
+}
+
+// Desenha num canvas 2D: tamanho fixo T×T, encostado embaixo e centralizado
+function desenhar(ctx, id, estagio, T = 24, x0 = 0, y0 = 0) {
+  const pal = PALETAS[id], m = matriz(DESENHOS[id][estagio]);
+  const h = m.length, w = m[0].length;
+  const ox = x0 + Math.floor((T - w) / 2), oy = y0 + (T - h - 1);
+  const cheio = (x, y) => y >= 0 && y < h && x >= 0 && x < w && m[y][x] !== ".";
+  ctx.fillStyle = pal.o;
+  for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) {
+    if (cheio(x, y)) continue;
+    if (cheio(x - 1, y) || cheio(x + 1, y) || cheio(x, y - 1) || cheio(x, y + 1)) ctx.fillRect(ox + x, oy + y, 1, 1);
+  }
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const c = m[y][x];
+    if (c === ".") continue;
+    ctx.fillStyle = pal[c] || pal.b;
+    ctx.fillRect(ox + x, oy + y, 1, 1);
+  }
+}
+
+// Ovo pixelado (com pintas na cor do tipo)
+function desenharOvo(ctx, id, T = 24) {
+  const pal = PALETAS[id];
+  const meia = ["....ww", "...wll", "..wlll", "..llal", ".llaal", ".lllll", ".llall", ".lllll", "..llll", "...lll"];
+  const m = matriz(meia);
+  const cores = { w: "#ffffff", l: "#f3ead2", a: pal.b };
+  const h = m.length, w = m[0].length, ox = Math.floor((T - w) / 2), oy = T - h - 1;
+  const cheio = (x, y) => y >= 0 && y < h && x >= 0 && x < w && m[y][x] !== ".";
+  ctx.fillStyle = "#2a2440";
+  for (let y = -1; y <= h; y++) for (let x = -1; x <= w; x++) if (!cheio(x, y) && (cheio(x - 1, y) || cheio(x + 1, y) || cheio(x, y - 1) || cheio(x, y + 1))) ctx.fillRect(ox + x, oy + y, 1, 1);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (m[y][x] !== ".") { ctx.fillStyle = cores[m[y][x]]; ctx.fillRect(ox + x, oy + y, 1, 1); }
+}
+
+return { PALETAS, DESENHOS, NOMES_EPICOS, matriz, desenhar, desenharOvo };
+})();
 
 const { ESPECIES, dinheiro, lerNumero } = R;
 const CHAVE = "upagrana:v1";
@@ -1150,7 +1641,7 @@ function compararEventos(antes) {
     const ea = R.estagioPorNivel(a), ed = R.estagioPorNivel(d);
     if (ea === -1 && ed >= 0) fila.push({ tipo: "chocou", id, est: ed });
     else if (ed > ea) fila.push({ tipo: "evoluiu", id, de: ea, para: ed });
-    else if (d > a) toast(ESPECIES[id].formas[Math.max(0, ed)], `${R.nomeAtual(id, R.saldoParaNivel(d))} subiu para o nível ${d}!`);
+    else if (d > a) toast(imgSprite(id, Math.max(0, ed), "mini"), `${R.nomeAtual(id, R.saldoParaNivel(d))} subiu para o nível ${d}!`);
     else toast("💢", `${R.nomeAtual(id, R.saldoParaNivel(Math.max(d, 1)))} caiu para o nível ${d}.`);
   }
   if (!antes.chefinho && depois.chefinho && R.ehSemanal(estado)) {
@@ -1190,16 +1681,16 @@ function mostrarEvento(ev) {
     let html = "";
     if (ev.tipo === "chocou") {
       const e = ESPECIES[ev.id];
-      html = palco("🥚", "piscando") + `<h2>O ovo está chocando...</h2><p>&nbsp;</p>`;
+      html = palco(imgSprite(ev.id, -1), "piscando") + `<h2>O ovo está chocando...</h2><p>&nbsp;</p>`;
       setTimeout(() => {
-        box.innerHTML = palco(e.formas[ev.est], "surge") + `<h2>${esc(e.nomes[ev.est])} nasceu!</h2><p>Tipo ${esc(e.tipo)} · guardião de ${esc(e.pilar)}</p><button class="botao">Bem-vindo ao time!</button>`;
+        box.innerHTML = palco(imgSprite(ev.id, ev.est), "surge") + `<h2>${esc(e.nomes[ev.est])} nasceu!</h2><p>Tipo ${esc(e.tipo)} · guardião de ${esc(e.pilar)}</p><button class="botao">Bem-vindo ao time!</button>`;
         confete(); fecharCom(box, resolve);
       }, 1600);
     } else if (ev.tipo === "evoluiu") {
       const e = ESPECIES[ev.id];
-      html = palco(e.formas[ev.de], "piscando") + `<h2>O quê? ${esc(e.nomes[ev.de])} está evoluindo!</h2><p>&nbsp;</p>`;
+      html = palco(imgSprite(ev.id, ev.de), "piscando") + `<h2>O quê? ${esc(e.nomes[ev.de])} está evoluindo!</h2><p>&nbsp;</p>`;
       setTimeout(() => {
-        box.innerHTML = palco(e.formas[ev.para], "surge e" + ev.para) + `<h2>${esc(e.nomes[ev.de])} evoluiu para ${esc(e.nomes[ev.para])}!</h2><p>Seu pilar de ${esc(e.pilar.toLowerCase())} ficou mais forte.</p><button class="botao">Incrível!</button>`;
+        box.innerHTML = palco(imgSprite(ev.id, ev.para), "surge") + `<h2>${esc(e.nomes[ev.de])} evoluiu para ${esc(e.nomes[ev.para])}!</h2><p>Seu pilar de ${esc(e.pilar.toLowerCase())} ficou mais forte.</p><button class="botao">Incrível!</button>`;
         confete(); fecharCom(box, resolve);
       }, 2200);
     } else if (ev.tipo === "chefe") {
@@ -1237,7 +1728,7 @@ function confete() {
 function toast(icone, texto) {
   const t = document.createElement("div");
   t.className = "toast";
-  t.innerHTML = `<span>${icone}</span>${esc(texto)}`;
+  t.innerHTML = `<span>${icone}</span>${esc(texto)}`; // ícone é emoji ou <img> gerado aqui
   $("#toasts").appendChild(t);
   setTimeout(() => t.remove(), 3300);
 }
@@ -1254,39 +1745,29 @@ function render() {
 
 // Sprite pixelado: desenha o emoji pequeno num canvas e amplia sem suavizar (visual de jogo retrô)
 const cacheSprites = new Map();
-function pixel(emoji, coroa = false) {
-  const k = emoji + (coroa ? "+" : "");
+// URL de imagem do sprite pixelado (est = -1 é o ovo)
+function spriteURL(id, est) {
+  const k = id + est;
   if (cacheSprites.has(k)) return cacheSprites.get(k);
   let url = "";
   try {
     const c = document.createElement("canvas");
-    c.width = c.height = 28;
+    c.width = c.height = 24;
     const g = c.getContext("2d");
-    g.textAlign = "center"; g.textBaseline = "middle";
-    g.font = '21px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
-    g.fillText(emoji, 14, 16);
-    if (coroa) { g.font = '9px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillText("👑", 22, 5); }
+    if (est < 0) S.desenharOvo(g, id); else S.desenhar(g, id, est);
     url = c.toDataURL();
   } catch {}
   cacheSprites.set(k, url);
   return url;
 }
+const imgSprite = (id, est, cls = "") => `<img class="px ${est < 0 ? "px-ovo" : "px-e" + est} ${cls}" src="${spriteURL(id, est)}" alt="${esc(est < 0 ? "Ovo" : ESPECIES[id].nomes[est])}" style="--cor:${ESPECIES[id].cor}">`;
 function spritePx(id, saldo, cls = "") {
-  const e = ESPECIES[id], n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
-  const emoji = est < 0 ? "🥚" : e.formas[est];
+  const est = R.estagioPorNivel(R.nivelPorSaldo(saldo));
   const en = est < 0 ? null : R.energia(estado, id);
-  const url = pixel(emoji, est === 2);
-  const classes = `px ${cls} ${est < 0 ? "px-ovo" : "px-e" + est} ${en && en.pct < 50 ? "px-fome" : ""}`;
-  return url ? `<img class="${classes}" src="${url}" alt="${esc(est < 0 ? "Ovo" : e.nomes[est])}" style="--cor:${e.cor}">` : `<span class="${classes}">${emoji}</span>`;
+  return imgSprite(id, est, `${cls} ${en && en.pct < 50 ? "px-fome" : ""}`);
 }
 
-function spriteHTML(id, saldo, extra = "") {
-  const e = ESPECIES[id];
-  const n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
-  if (est < 0) return `<div class="forma ovo ${extra}">🥚</div>`;
-  const en = R.energia(estado, id);
-  return `<div class="forma e${est} ${en && en.pct < 50 ? "fome" : ""} ${extra}">${e.formas[est]}</div>`;
-}
+function spriteHTML(id, saldo, extra = "") { return spritePx(id, saldo, extra); }
 
 function renderInicio() {
   const p = estado.perfil;
@@ -1298,7 +1779,7 @@ function renderInicio() {
   const insig = Object.keys(estado.insignias).length;
   const lider = [...estado.time].sort((a, b) => R.saldos(estado)[b] - R.saldos(estado)[a])[0];
   const sLider = R.saldos(estado)[lider] || 0;
-  const avatar = sLider > 0 ? ESPECIES[lider].formas[R.estagioPorNivel(R.nivelPorSaldo(sLider))] : "🧢";
+  const avatar = sLider > 0 ? imgSprite(lider, R.estagioPorNivel(R.nivelPorSaldo(sLider)), "pula") : "🧢";
 
   $("#card-treinador").innerHTML = `
     <div class="avatar">${avatar}</div>
@@ -1570,7 +2051,7 @@ function modalMov(tipoInicial = "aporte", pilarInicial = null) {
     <div class="escolha-pilar" id="esc-pilar">${estado.time.map((id) => {
       const e = ESPECIES[id], s = R.saldos(estado)[id];
       const est = R.estagioPorNivel(R.nivelPorSaldo(s));
-      return `<button data-pilar="${id}" style="--cor:${e.cor}"><span>${est < 0 ? "🥚" : e.formas[est]}</span>${esc(e.pilar)}</button>`;
+      return `<button data-pilar="${id}" style="--cor:${e.cor}"><span>${imgSprite(id, est, "mini")}</span>${esc(e.pilar)}</button>`;
     }).join("")}</div>
     <div class="duas">
       <label class="campo"><span id="rot-valor">Valor (${R.simboloMoeda()})</span><input id="f-valor" inputmode="decimal" placeholder="0" autocomplete="off"></label>
@@ -1655,7 +2136,7 @@ function modalCriatura(id) {
         <div><span>ENERGIA</span><b>${en ? (en.dias === 0 ? "aporte hoje" : `último aporte há ${en.dias}d`) : "—"}</b></div>
         <div><span>EVOLUÇÃO</span><b>${pr ? `Nv${pr.alvoNivel} · ${pr.meses ? `~${pr.meses} ${pr.meses === 1 ? "mês" : "meses"}` : `faltam ${dinheiro(pr.falta)}`}` : "forma final"}</b></div>
       </div>
-      <div class="ficha-evo">${e.formas.map((f, i) => `<span class="${i > est ? "sombra" : ""}" title="${esc(i > est ? "???" : e.nomes[i])}"><img class="px" src="${pixel(f, i === 2)}" alt=""><small>${i > est ? "???" : esc(e.nomes[i])}</small></span>${i < 2 ? `<em>Nv${R.EVOLUCOES[i]}▸</em>` : ""}`).join("")}</div>
+      <div class="ficha-evo">${e.formas.map((f, i) => `<span class="${i > est ? "sombra" : ""}" title="${esc(i > est ? "???" : e.nomes[i])}">${imgSprite(id, i)}<small>${i > est ? "???" : esc(e.nomes[i])}</small></span>${i < 2 ? `<em>Nv${R.EVOLUCOES[i]}▸</em>` : ""}`).join("")}</div>
       <div class="caixa-texto pequena">${esc(e.dica)}</div>
     </div>
     <div class="acoes-grade">
@@ -1672,7 +2153,7 @@ function modalTime() {
   let sel = [...estado.time];
   abrirModal(`<h3>Monte seu time (até 6)</h3>
     <p class="muted" style="margin-top:-6px">Cada criatura é um pilar dos seus investimentos. As que saírem do time continuam com o saldo guardado.</p>
-    <div class="escolha-pilar" id="esc-time">${Object.entries(ESPECIES).map(([id, e]) => `<button data-id="${id}" style="--cor:${e.cor}"><span>${e.formas[2]}</span>${esc(e.pilar)}</button>`).join("")}</div>
+    <div class="escolha-pilar" id="esc-time">${Object.entries(ESPECIES).map(([id, e]) => `<button data-id="${id}" style="--cor:${e.cor}"><span>${imgSprite(id, 2, "mini")}</span>${esc(e.pilar)}</button>`).join("")}</div>
     <div class="previa" id="cont"></div>
     <div class="rodape-botoes"><button class="botao" id="salvar-time">Salvar time</button></div>`, (el) => {
     const upd = () => {
@@ -1851,6 +2332,7 @@ document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !$("#mod
 
 // ================= Início =================
 aplicarTema();
+$(".logo").innerHTML = imgSprite("reserva", 2);
 render();
 checarInsignias([]);
 baixarServidor().then(() => { if (!estado.perfil.renda && !estado.movs.length) modalConfig(true); });
