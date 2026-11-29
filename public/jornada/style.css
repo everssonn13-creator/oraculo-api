@@ -388,3 +388,8 @@ img.px, span.px { image-rendering: pixelated; image-rendering: crisp-edges; widt
 .sombra-ovo { filter: brightness(.35) grayscale(1); }
 .slot.slot-ovo .slot-nome { opacity: .7; }
 #party-time .slot { cursor: default; }
+
+.entradas { margin-top: 14px; padding-top: 12px; border-top: 2px dashed var(--line); }
+.entrada { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: center; padding: 6px 0; font-weight: 800; font-size: 14px; }
+.entrada small { display: block; color: var(--muted); font-weight: 700; font-size: 11px; }
+.entrada .del { margin: 0; }

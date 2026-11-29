@@ -17,7 +17,7 @@ Jogo simples para organizar as contas e criar o hábito de guardar. Foco em trê
 2. **Pagar em dia**: marcar "paguei" em cada vencimento. Conta paga em dia dá +20 XP; atrasada tira 25 de HP do guardião.
 3. **Guardar um mínimo por semana na reserva**: renda da semana − contas da semana = sobra. Se a sobra não dá o mínimo (semana do aluguel), o mínimo é dispensado. Cumprir dá +50 XP e conta na sequência 🔥.
 
-**Saldo da conta**: o usuário informa o saldo real do banco; o jogo separa o dinheiro para as contas não pagas em ordem de vencimento (🛡️ garantidas, +10 XP cada se antes do vencimento) e mostra quanto fica livre até o próximo pagamento. Marcar conta paga ou guardar na reserva desconta do saldo.
+**Saldo da conta**: o usuário informa o saldo real do banco; o jogo separa o dinheiro para as contas não pagas em ordem de vencimento (🛡️ garantidas, +10 XP cada se antes do vencimento) e mostra quanto fica livre até o próximo recebimento. **Próximos recebimentos** (salário e transferência da esposa, com data) somam ao saldo na data em que caem; ao atualizar o saldo depois, os que já caíram passam a contar como recebidos. Marcar conta paga ou guardar na reserva desconta do saldo.
 
 **Outras criaturas** chocam ao cumprir desafios de hábito (`desafiosCaptura`): mínimo da semana pela 1ª vez, 10 contas em dia, reserva de 7 dias, 4 semanas seguidas, saldo atualizado em 7 dias, mês perfeito e reserva de 1 mês. Cada uma cresce com o XP ganho depois da captura.
 

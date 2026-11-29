@@ -132,6 +132,18 @@ export function contasNoPeriodo(estado, ini, fim) {
 const somaValores = (lista) => lista.reduce((t, o) => t + o.valor, 0);
 // Renda que entra no período. Semanal: renda × dias de pagamento; quando um desconto no salário termina, o salário sobe.
 export function rendaNoPeriodo(estado, ini, fim) {
+  const ents = (estado.entradas || []).filter((x) => x.data >= ini && x.data <= fim);
+  const informadas = ents.reduce((t, x) => t + Number(x.valor), 0);
+  const semanasComSalario = new Set((estado.entradas || []).filter((x) => x.quem === "eu").map((x) => inicioSemana(x.data)));
+  if (ehSemanal(estado)) {
+    const r0 = Number(estado.perfil.renda) || 0;
+    const descontos0 = (estado.contas || []).filter((c) => c.noSalario && c.fim && c.frequencia === "semanal");
+    return informadas + datasNoDiaDaSemana(ini, fim, diaPag(estado)).filter((d) => !semanasComSalario.has(inicioSemana(d)))
+      .reduce((t, d) => t + r0 + (r0 ? descontos0.filter((c) => d > c.fim).reduce((x, c) => x + Number(c.valor), 0) : 0), 0);
+  }
+  return informadas + rendaHabitualNoPeriodo(estado, ini, fim);
+}
+function rendaHabitualNoPeriodo(estado, ini, fim) {
   const r = Number(estado.perfil.renda) || 0;
   const descontos = (estado.contas || []).filter((c) => c.noSalario && c.fim && c.frequencia === "semanal");
   if (ehSemanal(estado)) {
@@ -610,22 +622,28 @@ export const hpGuardiao = (estado, hoje = hojeISO()) => Math.max(0, 100 - 25 * c
 export function proximoPagamento(estado, hoje = hojeISO()) {
   return datasNoDiaDaSemana(somarDias(hoje, 1), somarDias(hoje, 7), diaPag(estado))[0];
 }
-// Separa o saldo para as contas não pagas, em ordem de vencimento, até a primeira que não cabe
+// Recebimentos informados que ainda não estão no saldo
+export const entradasPendentes = (estado) => (estado.entradas || []).filter((x) => !x.recebida).sort((a, b) => a.data.localeCompare(b.data));
+// Linha do tempo: saldo de hoje + recebimentos nas datas deles − contas não pagas em ordem de vencimento.
+// Conta garantida = o dinheiro já estará lá no vencimento. Para na primeira que não cabe.
 export function cobertura(estado, hoje = hojeISO()) {
   const c = estado.conta;
   if (!c || !(c.saldo >= 0)) return null;
   const desde = comecouEm(estado);
   const pend = ocorrencias(estado, desde, somarDias(hoje, 45)).filter((o) => !o.paga);
-  let resto = c.saldo;
+  const ents = entradasPendentes(estado).map((x) => ({ ...x, quando: x.data < hoje ? hoje : x.data }));
+  let resto = c.saldo, i = 0;
   const garantidas = [];
-  let descoberta = null;
+  let descoberta = null, faltou = 0;
   for (const o of pend) {
-    if (resto + 0.001 >= o.valor) { resto -= o.valor; garantidas.push(o); } else { descoberta = o; break; }
+    while (i < ents.length && ents[i].quando <= o.venc) resto += Number(ents[i++].valor);
+    if (resto + 0.001 >= o.valor) { resto -= o.valor; garantidas.push(o); } else { descoberta = o; faltou = o.valor - resto; break; }
   }
-  const prox = proximoPagamento(estado, hoje);
-  const ateProx = pend.filter((o) => o.venc < prox).reduce((t, o) => t + o.valor, 0);
-  return { saldo: c.saldo, em: c.em, garantidas, chaves: new Set(garantidas.map((o) => o.chave)), descoberta,
-    ate: garantidas.length ? garantidas[garantidas.length - 1].venc : null, proximoPagamento: prox, livre: c.saldo - ateProx };
+  const proxEntrada = ents.find((x) => x.quando > hoje)?.quando || proximoPagamento(estado, hoje);
+  const ateProx = pend.filter((o) => o.venc < proxEntrada).reduce((t, o) => t + o.valor, 0);
+  const aReceber = ents.reduce((t, x) => t + Number(x.valor), 0);
+  return { saldo: c.saldo, em: c.em, aReceber, garantidas, chaves: new Set(garantidas.map((o) => o.chave)), descoberta, faltou,
+    ate: garantidas.length ? garantidas[garantidas.length - 1].venc : null, proximaEntrada: proxEntrada, livre: c.saldo - ateProx };
 }
 
 // ---------- Criaturas extras: ganhas com desafios de hábito ----------

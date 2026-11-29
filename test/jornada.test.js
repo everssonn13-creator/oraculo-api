@@ -211,8 +211,18 @@ test("saldo da conta garante contas em ordem e libera desafios de criaturas", as
   assert.deepEqual(cob.garantidas.map((o) => o.conta.nome), ["Luz", "Imposto local", "Combustível", "Mercado", "Combustível"]);
   assert.equal(cob.descoberta.conta.nome, "Mercado");
   assert.equal(cob.descoberta.venc, "2026-12-11");
-  assert.equal(cob.proximoPagamento, "2026-12-04");
+  assert.equal(cob.proximaEntrada, "2026-12-04");
   assert.equal(cob.livre, 450 - 240); // contas antes de sexta 4/12: luz e imposto
+  // salário informado na sexta e transferência da esposa no sábado entram na linha do tempo
+  e.entradas = [{ id: "s", quem: "eu", valor: 500, data: "2026-12-04" }, { id: "x", quem: "esposa", valor: 150, data: "2026-12-05" }];
+  const cob2 = R.cobertura(e, "2026-11-29");
+  assert.equal(cob2.aReceber, 650);
+  assert.equal(cob2.descoberta.conta.nome, "Aluguel"); // 450 + 650 cobre até a semana do aluguel
+  assert.equal(R.rendaNoPeriodo(e, "2026-11-30", "2026-12-06"), 650); // salário informado substitui o habitual
+  e.conta = { ...e.conta, em: "2026-12-05" };
+  e.entradas.forEach((x) => (x.recebida = true));
+  assert.equal(R.cobertura(e, "2026-12-05").aReceber, 0); // depois de atualizar o saldo, não conta duas vezes
+  e.entradas = [];
   const d = Object.fromEntries(R.desafiosCaptura(e, "2026-11-29").map((x) => [x.id, x]));
   assert.equal(d.rendafixa.ok, false);
   e.movs.push({ id: "g", data: "2026-11-29", tipo: "aporte", pilar: "reserva", valor: 60, nota: "" });

@@ -349,23 +349,6 @@ function renderInicio() {
     <div class="caixa-texto">${esc(fala)}<span class="seta">▼</span></div>
   </div>`;
 
-  const sem = R.semanasGuardar(estado, h).pop();
-  const w = sem || R.semanaReal(estado, h);
-  const min = R.minimoSemana(estado);
-  const alvo = sem ? sem.alvo : min, guardado = sem ? sem.guardado : 0;
-  $("#card-semana").innerHTML = `<div class="rotulo">ESTA SEMANA · ${dataBR(w.ini).slice(0, 5)} a ${dataBR(w.fim).slice(0, 5)}</div>
-    <div class="conta-semana">
-      <div><small>Entra</small><b>${dinheiro(w.renda)}</b></div>
-      <div><small>Contas</small><b>${dinheiro(w.custo)}</b></div>
-      <div><small>Sobra</small><b class="${w.sobra < 0 ? "neg" : "pos"}">${dinheiro(w.sobra)}</b></div>
-    </div>
-    ${!min ? `<p class="muted">Defina em ⚙️ quanto quer guardar no mínimo por semana.</p>`
-      : sem && sem.dispensada ? `<div class="alerta">🥵 Semana pesada: as contas levam tudo. O mínimo fica para a próxima. Foco em pagar em dia.</div>`
-      : `<div class="linha-meta"><span>Guardar o mínimo: <b>${dinheiro(guardado)}</b> de <b>${dinheiro(alvo)}</b></span><span>${guardado >= alvo ? "✅" : ""}</span></div>
-        <div class="barra"><i style="width:${alvo ? Math.min(100, (guardado / alvo) * 100) : 0}%"></i></div>
-        ${alvo < min ? `<p class="muted" style="font-size:12px;margin:6px 0 0">Mínimo ajustado para ${dinheiro(alvo)} porque é o que sobra esta semana.</p>` : ""}`}
-    <button class="botao grande-btn" data-acao="guardar">🛡️ Guardar na reserva</button>`;
-
   const lista = [...atrasadas, ...prox].slice(0, 8);
   $("#card-proximas").innerHTML = `<div class="rotulo">PRÓXIMAS CONTAS</div>
     ${lista.length ? lista.map((o) => itemConta(o, desde)).join("") : `<p class="muted">${R.temContas(estado) ? "Nada vencendo nas próximas 2 semanas. 🎉" : "Nenhuma conta cadastrada."}</p>`}
@@ -375,26 +358,77 @@ function renderInicio() {
   $("#card-reserva").innerHTML = `<div class="rotulo">RESERVA</div>
     <div class="reserva-num">${dinheiro(reserva)}</div>
     ${custoDia ? `<p class="muted" style="margin:2px 0 8px">Cobre <b>${reserva < custoDia ? "menos de 1 dia" : Math.floor(reserva / custoDia) + " dia(s)"}</b> das suas contas.${reserva < metaReserva ? ` Primeira meta: 1 mês de contas (${dinheiro(metaReserva)}).` : " 1 mês de contas garantido! Próxima meta: 3 meses."}</p>
-    <div class="barra"><i style="width:${Math.min(100, (reserva / (reserva < metaReserva ? metaReserva : metaReserva * 3)) * 100)}%"></i></div>` : ""}`;
+    <div class="barra"><i style="width:${Math.min(100, (reserva / (reserva < metaReserva ? metaReserva : metaReserva * 3)) * 100)}%"></i></div>` : ""}
+    ${linhaMinimo()}
+    <button class="botao grande-btn" data-acao="guardar">🛡️ Guardar na reserva</button>`;
+}
+function linhaMinimo() {
+  const min = R.minimoSemana(estado);
+  if (!min) return `<p class="muted" style="font-size:13px;margin:10px 0 0">Defina em ⚙️ um mínimo para guardar por semana.</p>`;
+  const w = R.semanasGuardar(estado).pop();
+  if (!w) return "";
+  if (w.dispensada) return `<p class="muted" style="font-size:13px;margin:10px 0 0">🥵 Semana pesada: o mínimo fica para a próxima.</p>`;
+  return `<p style="font-size:14px;margin:10px 0 0">Mínimo da semana: <b>${dinheiro(Math.max(0, w.guardado))}</b> de <b>${dinheiro(w.alvo)}</b> ${w.guardado >= w.alvo ? "✅" : ""}</p>`;
 }
 
 function renderSaldo() {
   const cob = R.cobertura(estado);
   if (!R.temContas(estado)) { $("#card-saldo").hidden = true; return; }
   $("#card-saldo").hidden = false;
+  const ents = R.entradasPendentes(estado);
+  const listaEnt = `<div class="entradas">
+    <div class="semana-topo"><b>💷 Próximos recebimentos</b><button class="botao mini sec" data-acao="entrada">＋ Informar</button></div>
+    ${ents.length ? ents.map((x) => `<div class="entrada"><span>${x.quem === "esposa" ? "💜 Esposa" : "💼 Meu salário"}<small>${diaSemana(x.data)} ${dataBR(x.data).slice(0, 5)}${x.data <= hoje() ? " · já caiu? atualize o saldo" : ""}</small></span><b class="pos">+${dinheiro(x.valor)}</b><button class="del" data-del-entrada="${x.id}" aria-label="Apagar">✕</button></div>`).join("")
+      : `<p class="muted" style="font-size:13px;margin:4px 0 0">Informe seu salário e o que sua esposa vai enviar para eu somar ao saldo.</p>`}
+  </div>`;
   if (!cob) {
     $("#card-saldo").innerHTML = `<div class="rotulo">SALDO DA CONTA</div>
       <p class="muted" style="margin:6px 0 10px">Coloque o saldo real do banco e eu mostro quais contas ele já garante.</p>
-      <button class="botao grande-btn" data-acao="saldo" style="margin-top:0">🏦 Atualizar saldo</button>`;
+      <button class="botao grande-btn" data-acao="saldo" style="margin-top:0">🏦 Atualizar saldo</button>${listaEnt}`;
     return;
   }
   const dias = diasAte(cob.em);
-  const prox = cob.proximoPagamento;
   $("#card-saldo").innerHTML = `<div class="rotulo">SALDO DA CONTA · ${dias === 0 ? "atualizado hoje" : `atualizado há ${-dias} dia(s)`}</div>
     <div class="saldo-linha"><div class="reserva-num">${dinheiro(cob.saldo)}</div><button class="botao mini sec" data-acao="saldo">🏦 Atualizar</button></div>
-    <p style="margin:4px 0">${cob.garantidas.length ? `🛡️ Garante <b>${cob.garantidas.length} conta(s)</b> até <b>${dataBR(cob.ate).slice(0, 5)}</b>.` : "Ainda não garante a próxima conta."}
-    ${cob.descoberta ? ` Falta ${dinheiro(cob.descoberta.valor - (cob.saldo - cob.garantidas.reduce((t, o) => t + o.valor, 0)))} para ${esc(cob.descoberta.conta.nome)} (${dataBR(cob.descoberta.venc).slice(0, 5)}).` : ""}</p>
-    ${prox ? `<p class="muted" style="margin:0;font-size:13px">${cob.livre >= 0 ? `Livre até o pagamento de ${diaSemana(prox)} ${dataBR(prox).slice(0, 5)}: <b class="pos">${dinheiro(cob.livre)}</b>${cob.livre >= 1 ? " → dá para guardar." : ""}` : `Até o pagamento de ${diaSemana(prox)} ${dataBR(prox).slice(0, 5)} faltam <b class="neg">${dinheiro(-cob.livre)}</b> para as contas. Segure os gastos.`}</p>` : ""}`;
+    ${cob.aReceber ? `<p class="muted" style="margin:0 0 4px;font-size:13px">+ ${dinheiro(cob.aReceber)} a receber = <b>${dinheiro(cob.saldo + cob.aReceber)}</b></p>` : ""}
+    <p style="margin:6px 0 4px">${cob.garantidas.length ? `🛡️ Garante <b>${cob.garantidas.length} conta(s)</b> até <b>${dataBR(cob.ate).slice(0, 5)}</b>.` : "Ainda não garante a próxima conta."}
+    ${cob.descoberta ? ` Falta <b class="neg">${dinheiro(cob.faltou)}</b> para ${esc(cob.descoberta.conta.nome)} (${dataBR(cob.descoberta.venc).slice(0, 5)}).` : " Todas as contas dos próximos 45 dias estão garantidas! 🎉"}</p>
+    ${cob.proximaEntrada ? `<p class="muted" style="margin:0;font-size:13px">${cob.livre >= 0 ? `Livre até ${diaSemana(cob.proximaEntrada)} ${dataBR(cob.proximaEntrada).slice(0, 5)}: <b class="pos">${dinheiro(cob.livre)}</b>${cob.livre >= 1 ? " → dá para guardar." : ""}` : `Até ${diaSemana(cob.proximaEntrada)} ${dataBR(cob.proximaEntrada).slice(0, 5)} faltam <b class="neg">${dinheiro(-cob.livre)}</b> para as contas. Segure os gastos.`}</p>` : ""}
+    ${listaEnt}`;
+}
+
+function proximoDia(dow) { // próxima data (a partir de hoje) que cai nesse dia da semana
+  let d = hoje();
+  while (new Date(d + "T12:00:00").getDay() !== dow) d = R.somarDias(d, 1);
+  return d;
+}
+function modalEntrada(quem = "eu") {
+  const sugestao = { eu: proximoDia(Number(estado.perfil.diaPagamento ?? 5)), esposa: proximoDia(6) };
+  abrirModal(`<h3>💷 Informar recebimento</h3>
+    <div class="seg" style="grid-template-columns:1fr 1fr"><button data-quem="eu">💼 Meu salário</button><button data-quem="esposa">💜 Esposa</button></div>
+    <div class="duas">
+      <label class="campo"><span>Valor (${R.simboloMoeda()})</span><input id="e-valor" inputmode="decimal" placeholder="0" autocomplete="off"></label>
+      <label class="campo"><span>Quando cai</span><input id="e-data" type="date"></label>
+    </div>
+    <p class="muted" style="font-size:13px;margin-top:-4px">Soma com o saldo na data em que cair. Quando o dinheiro entrar, é só atualizar o saldo.</p>
+    <div class="rodape-botoes"><button class="botao" id="e-ok">Salvar</button></div>`, (el) => {
+    const upd = () => {
+      el.querySelectorAll("[data-quem]").forEach((b) => b.classList.toggle("on", b.dataset.quem === quem));
+      $("#e-data", el).value = sugestao[quem];
+    };
+    el.addEventListener("click", (ev) => { const b = ev.target.closest("[data-quem]"); if (b) { quem = b.dataset.quem; upd(); } });
+    upd();
+    setTimeout(() => $("#e-valor", el).focus(), 50);
+    $("#e-ok", el).onclick = () => {
+      const v = lerNumero($("#e-valor", el).value);
+      if (!(v > 0)) return toast("⚠️", "Informe o valor.");
+      const antes = snapshot();
+      estado.entradas = [...(estado.entradas || []), { id: uid(), quem, valor: v, data: $("#e-data", el).value || sugestao[quem], recebida: false }];
+      salvar(); fecharModal(); compararEventos(antes);
+      const cob = R.cobertura(estado);
+      if (cob?.ate) toast("🛡️", `Com isso, contas garantidas até ${dataBR(cob.ate).slice(0, 5)}.`);
+    };
+  });
 }
 
 function renderTime() {
@@ -441,6 +475,7 @@ function modalSaldo() {
       if (!txt) return toast("⚠️", "Informe o saldo.");
       const antes = snapshot();
       const h = hoje();
+      for (const x of estado.entradas || []) if (x.data <= h) x.recebida = true; // o saldo novo já inclui o que caiu
       estado.conta = { saldo: lerNumero(txt), em: h, historico: [...new Set([...(estado.conta?.historico || []), h])].slice(-400) };
       estado.garantidas = estado.garantidas || {};
       const cob = R.cobertura(estado);
@@ -529,7 +564,7 @@ function modalConfig(primeiraVez = false) {
       <label class="campo"><span>Moeda</span><select id="c-moeda">${Object.entries(R.MOEDAS).map(([k, v]) => `<option value="${k}" ${(p.moeda || "GBP") === k ? "selected" : ""}>${v}</option>`).join("")}</select></label>
       <label class="campo"><span>Dia do pagamento</span><select id="c-dia">${R.DIAS_SEMANA.map((d, i) => `<option value="${i}" ${Number(p.diaPagamento ?? 5) === i ? "selected" : ""}>${d}</option>`).join("")}</select></label>
     </div>
-    <label class="campo"><span>Quanto entra por semana (líquido, somando tudo)</span><input id="c-renda" inputmode="decimal" value="${p.renda || ""}" placeholder="0"><small>Seu salário + a ajuda da sua esposa, já com descontos.</small></label>
+    <label class="campo"><span>Salário semanal de costume (opcional)</span><input id="c-renda" inputmode="decimal" value="${p.renda || ""}" placeholder="0"><small>Usado só nas semanas em que você não informar o recebimento. Pode deixar vazio.</small></label>
     <label class="campo"><span>Mínimo para guardar por semana</span><input id="c-min" inputmode="decimal" value="${p.minimoSemana || ""}" placeholder="ex.: 20"><small>Comece pequeno. Em semana pesada o jogo ajusta para o que sobrar.</small></label>
     ${primeiraVez ? "" : `<label class="campo"><span>Tema</span><select id="c-tema"><option value="">Automático</option><option value="light">Claro</option><option value="dark">Escuro</option></select></label>`}
     <div class="rodape-botoes"><button class="botao" id="c-salvar">${primeiraVez ? "Começar!" : "Salvar"}</button></div>
@@ -602,6 +637,17 @@ document.addEventListener("click", async (ev) => {
   if (ir) return irPara(ir.dataset.ir);
   if (t.closest('[data-acao="guardar"]')) return modalGuardar();
   if (t.closest('[data-acao="saldo"]')) return modalSaldo();
+  if (t.closest('[data-acao="entrada"]')) return modalEntrada();
+  const de = t.closest("[data-del-entrada]");
+  if (de) {
+    const x = (estado.entradas || []).find((k) => k.id === de.dataset.delEntrada);
+    if (x && await perguntar(`Apagar recebimento de ${dinheiro(x.valor)} em ${dataBR(x.data)}?`, { ok: "Apagar", perigo: true })) {
+      const antes = snapshot();
+      estado.entradas = estado.entradas.filter((k) => k.id !== x.id);
+      salvar(); compararEventos(antes);
+    }
+    return;
+  }
   const pg = t.closest("[data-paga]");
   if (pg) {
     const antes = snapshot();
@@ -639,4 +685,4 @@ aplicarTema();
 $(".logo").innerHTML = imgSprite("reserva", 2);
 if (estado.perfil.renda && !estado.perfil.comecouEm) { estado.perfil.comecouEm = hoje(); salvar(); }
 render();
-baixarServidor().then(() => { render(); if (!estado.perfil.renda && !estado.contas?.length) modalConfig(true); });
+baixarServidor().then(() => { render(); if (!estado.perfil.comecouEm && !estado.contas?.length) modalConfig(true); });
