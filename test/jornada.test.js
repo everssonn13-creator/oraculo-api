@@ -200,3 +200,21 @@ test("modo simples: atrasadas, pagar em dia, mínimo da semana e XP do guardião
   assert.equal(R.estagioGuardiao(R.nivelGuardiao(0)), 0);
   assert.equal(R.estagioGuardiao(8), 1);
 });
+
+test("saldo da conta garante contas em ordem e libera desafios de criaturas", async () => {
+  const txt = await fs.readFile(new URL("./fixtures/lista-contas.txt", import.meta.url), "utf8");
+  const { contas, pagas } = R.lerListaContas(txt, "2026-11-28");
+  const e = { ...base([], { frequencia: "semanal", diaPagamento: 5, renda: 700, minimoSemana: 50, comecouEm: "2026-11-28", inicio: "2026-11" }), contas, pagas };
+  e.conta = { saldo: 450, em: "2026-11-29", historico: ["2026-11-29"] };
+  const cob = R.cobertura(e, "2026-11-29");
+  // em ordem: Luz 30/11 (40), Imposto 1/12 (200), Combustível+Mercado 4/12 (130), Combustível 11/12 (30) = 400; Mercado 11/12 (100) não cabe
+  assert.deepEqual(cob.garantidas.map((o) => o.conta.nome), ["Luz", "Imposto local", "Combustível", "Mercado", "Combustível"]);
+  assert.equal(cob.descoberta.conta.nome, "Mercado");
+  assert.equal(cob.descoberta.venc, "2026-12-11");
+  assert.equal(cob.proximoPagamento, "2026-12-04");
+  assert.equal(cob.livre, 450 - 240); // contas antes de sexta 4/12: luz e imposto
+  const d = Object.fromEntries(R.desafiosCaptura(e, "2026-11-29").map((x) => [x.id, x]));
+  assert.equal(d.rendafixa.ok, false);
+  e.movs.push({ id: "g", data: "2026-11-29", tipo: "aporte", pilar: "reserva", valor: 60, nota: "" });
+  assert.equal(Object.fromEntries(R.desafiosCaptura(e, "2026-11-29").map((x) => [x.id, x])).rendafixa.ok, true);
+});

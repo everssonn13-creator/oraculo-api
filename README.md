@@ -17,6 +17,10 @@ Jogo simples para organizar as contas e criar o hábito de guardar. Foco em trê
 2. **Pagar em dia**: marcar "paguei" em cada vencimento. Conta paga em dia dá +20 XP; atrasada tira 25 de HP do guardião.
 3. **Guardar um mínimo por semana na reserva**: renda da semana − contas da semana = sobra. Se a sobra não dá o mínimo (semana do aluguel), o mínimo é dispensado. Cumprir dá +50 XP e conta na sequência 🔥.
 
+**Saldo da conta**: o usuário informa o saldo real do banco; o jogo separa o dinheiro para as contas não pagas em ordem de vencimento (🛡️ garantidas, +10 XP cada se antes do vencimento) e mostra quanto fica livre até o próximo pagamento. Marcar conta paga ou guardar na reserva desconta do saldo.
+
+**Outras criaturas** chocam ao cumprir desafios de hábito (`desafiosCaptura`): mínimo da semana pela 1ª vez, 10 contas em dia, reserva de 7 dias, 4 semanas seguidas, saldo atualizado em 7 dias, mês perfeito e reserva de 1 mês. Cada uma cresce com o XP ganho depois da captura.
+
 O guardião (Pedrisco → Bastião → Égide, o Titã, pixel art original em `public/jornada/sprites.js`) evolui com o XP dos hábitos, não com o tamanho da poupança: nível 8 e 18. A reserva mostra quantos dias de contas ela cobre, com meta inicial de 1 mês.
 
 Regras em `public/jornada/regras.js` (testadas em `test/jornada.test.js`). `node scripts/build-upa-grana.mjs` gera `public/jornada/upa-grana.html`, o jogo num arquivo só, que é a versão publicada no claude.ai (salva o progresso no armazenamento privado da conta).

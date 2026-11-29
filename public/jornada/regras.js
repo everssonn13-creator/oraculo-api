@@ -586,7 +586,7 @@ export function sequenciaSemanas(estado, hoje = hojeISO()) {
   }
   return n;
 }
-// XP: conta paga em dia +20 (atrasada +5) · cada £1 guardado +1 · mínimo da semana cumprido +50
+// XP: conta paga em dia +20 (atrasada +5) · cada £1 guardado +1 · mínimo da semana cumprido +50 · conta garantida antes +10
 export function xpGuardiao(estado, hoje = hojeISO()) {
   const desde = comecouEm(estado);
   let xp = 0;
@@ -596,6 +596,7 @@ export function xpGuardiao(estado, hoje = hojeISO()) {
   }
   xp += Math.max(0, estado.movs.filter((m) => m.pilar === "reserva" && m.tipo === "aporte" && m.data >= desde).reduce((t, m) => t + m.valor, 0));
   for (const w of semanasGuardar(estado, hoje)) if (w.ok && w.alvo > 0) xp += 50;
+  xp += 10 * Object.keys(estado.garantidas || {}).length; // contas garantidas com antecedência pelo saldo
   return Math.round(xp);
 }
 export const EVOLUCOES_GUARDIAO = [8, 18];
@@ -604,3 +605,53 @@ export const xpDoNivel = (n) => 20 * (n - 1) * (n - 1);
 export const estagioGuardiao = (n) => (n >= EVOLUCOES_GUARDIAO[1] ? 2 : n >= EVOLUCOES_GUARDIAO[0] ? 1 : 0);
 // HP: começa cheio; cada conta atrasada tira 25
 export const hpGuardiao = (estado, hoje = hojeISO()) => Math.max(0, 100 - 25 * contasAtrasadas(estado, hoje).length);
+
+// ---------- Saldo real da conta: quais contas ele já garante ----------
+export function proximoPagamento(estado, hoje = hojeISO()) {
+  return datasNoDiaDaSemana(somarDias(hoje, 1), somarDias(hoje, 7), diaPag(estado))[0];
+}
+// Separa o saldo para as contas não pagas, em ordem de vencimento, até a primeira que não cabe
+export function cobertura(estado, hoje = hojeISO()) {
+  const c = estado.conta;
+  if (!c || !(c.saldo >= 0)) return null;
+  const desde = comecouEm(estado);
+  const pend = ocorrencias(estado, desde, somarDias(hoje, 45)).filter((o) => !o.paga);
+  let resto = c.saldo;
+  const garantidas = [];
+  let descoberta = null;
+  for (const o of pend) {
+    if (resto + 0.001 >= o.valor) { resto -= o.valor; garantidas.push(o); } else { descoberta = o; break; }
+  }
+  const prox = proximoPagamento(estado, hoje);
+  const ateProx = pend.filter((o) => o.venc < prox).reduce((t, o) => t + o.valor, 0);
+  return { saldo: c.saldo, em: c.em, garantidas, chaves: new Set(garantidas.map((o) => o.chave)), descoberta,
+    ate: garantidas.length ? garantidas[garantidas.length - 1].venc : null, proximoPagamento: prox, livre: c.saldo - ateProx };
+}
+
+// ---------- Criaturas extras: ganhas com desafios de hábito ----------
+export function desafiosCaptura(estado, hoje = hojeISO()) {
+  const desde = comecouEm(estado);
+  const ss = semanasGuardar(estado, hoje);
+  const oc = ocorrencias(estado, desde, hoje);
+  const emDia = oc.filter((o) => situacao(o, hoje, desde) === "paga").length;
+  const custoDia = custoMensal(estado, hoje) * 12 / 365;
+  const dias = custoDia > 0 ? saldoReserva(estado) / custoDia : 0;
+  let maiorSeq = 0, seq = 0;
+  for (const w of ss) { if (w.ok && w.alvo > 0) seq++; else if (!w.dispensada && !w.emAndamento) seq = 0; maiorSeq = Math.max(maiorSeq, seq); }
+  const diasSaldo = new Set((estado.conta?.historico || [])).size;
+  let mesPerfeito = false;
+  for (let m = mesDe(desde); m < mesDe(hoje); m = somarMes(m, 1)) {
+    const lista = ocorrencias(estado, `${m}-01` < desde ? desde : `${m}-01`, ultimoDia(m));
+    if (lista.length && lista.every((o) => situacao(o, hoje, desde) === "paga")) mesPerfeito = true;
+  }
+  const d = (id, desc, atual, alvo) => ({ id, desc, atual: Math.min(atual, alvo), alvo, ok: atual >= alvo });
+  return [
+    d("rendafixa", "Guarde o mínimo da semana pela 1ª vez", ss.filter((w) => w.ok && w.alvo > 0).length, 1),
+    d("acoes", "Pague 10 contas em dia", emDia, 10),
+    d("fiis", "Reserva cobrindo 7 dias de contas", Math.floor(dias), 7),
+    d("exterior", "4 semanas seguidas guardando o mínimo", maiorSeq, 4),
+    d("cripto", "Atualize o saldo da conta em 7 dias diferentes", diasSaldo, 7),
+    d("sonhos", "Um mês inteiro com todas as contas pagas em dia", mesPerfeito ? 1 : 0, 1),
+    d("previdencia", "Reserva cobrindo 1 mês de contas", Math.floor(dias), 30)
+  ];
+}

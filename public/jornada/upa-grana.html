@@ -72,7 +72,7 @@ main { max-width: 760px; margin: 0 auto; padding: 16px; }
 
 .abas {
   position: fixed; bottom: 0; left: 0; right: 0; z-index: 10;
-  display: grid; grid-template-columns: repeat(3, 1fr);
+  display: grid; grid-template-columns: repeat(4, 1fr);
   background: var(--bg2); border-top: 2px solid var(--line);
   padding: 6px 6px calc(6px + env(safe-area-inset-bottom));
 }
@@ -395,6 +395,12 @@ img.px, span.px { image-rendering: pixelated; image-rendering: crisp-edges; widt
 #meses-contas .cartao { margin-bottom: 12px; }
 #liberacoes .cartao { margin-bottom: 4px; }
 
+.saldo-linha { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.conta-item.garantida .nome small { color: var(--good); font-weight: 800; }
+.sombra-ovo { filter: brightness(.35) grayscale(1); }
+.slot.slot-ovo .slot-nome { opacity: .7; }
+#party-time .slot { cursor: default; }
+
 </style>
 </head>
 <body>
@@ -410,6 +416,7 @@ img.px, span.px { image-rendering: pixelated; image-rendering: crisp-edges; widt
     <!-- INÍCIO -->
     <section class="tela ativa" id="tela-inicio">
       <div id="card-guardiao"></div>
+      <div class="cartao" id="card-saldo" hidden></div>
       <div class="cartao" id="card-proximas"></div>
       <div class="cartao" id="card-semana"></div>
       <div class="cartao" id="card-reserva"></div>
@@ -430,6 +437,12 @@ img.px, span.px { image-rendering: pixelated; image-rendering: crisp-edges; widt
       <div class="lista-movs" id="lista-contas"></div>
     </section>
 
+    <!-- TIME -->
+    <section class="tela" id="tela-time">
+      <h2 class="secao">Seu time</h2>
+      <div id="party-time"></div>
+    </section>
+
     <!-- HISTÓRICO -->
     <section class="tela" id="tela-historico">
       <h2 class="secao">Semanas</h2>
@@ -444,6 +457,7 @@ img.px, span.px { image-rendering: pixelated; image-rendering: crisp-edges; widt
   <nav class="abas">
     <button class="aba ativa" data-tela="inicio"><span>🏠</span>Início</button>
     <button class="aba" data-tela="contas"><span>📅</span>Contas</button>
+    <button class="aba" data-tela="time"><span>🎒</span>Time</button>
     <button class="aba" data-tela="historico"><span>📜</span>Histórico</button>
   </nav>
 
@@ -1049,7 +1063,7 @@ function sequenciaSemanas(estado, hoje = hojeISO()) {
   }
   return n;
 }
-// XP: conta paga em dia +20 (atrasada +5) · cada £1 guardado +1 · mínimo da semana cumprido +50
+// XP: conta paga em dia +20 (atrasada +5) · cada £1 guardado +1 · mínimo da semana cumprido +50 · conta garantida antes +10
 function xpGuardiao(estado, hoje = hojeISO()) {
   const desde = comecouEm(estado);
   let xp = 0;
@@ -1059,6 +1073,7 @@ function xpGuardiao(estado, hoje = hojeISO()) {
   }
   xp += Math.max(0, estado.movs.filter((m) => m.pilar === "reserva" && m.tipo === "aporte" && m.data >= desde).reduce((t, m) => t + m.valor, 0));
   for (const w of semanasGuardar(estado, hoje)) if (w.ok && w.alvo > 0) xp += 50;
+  xp += 10 * Object.keys(estado.garantidas || {}).length; // contas garantidas com antecedência pelo saldo
   return Math.round(xp);
 }
 const EVOLUCOES_GUARDIAO = [8, 18];
@@ -1068,7 +1083,57 @@ const estagioGuardiao = (n) => (n >= EVOLUCOES_GUARDIAO[1] ? 2 : n >= EVOLUCOES_
 // HP: começa cheio; cada conta atrasada tira 25
 const hpGuardiao = (estado, hoje = hojeISO()) => Math.max(0, 100 - 25 * contasAtrasadas(estado, hoje).length);
 
-return { ESPECIES, TIME_PADRAO, TAMANHO_TIME, EVOLUCOES, NIVEL_MAX, saldoParaNivel, nivelPorSaldo, estagioPorNivel, hojeISO, mesDe, somarMes, mesesEntre, semanaISO, inicioSemana, somarDias, estadoInicial, efeitoNoSaldo, saldos, patrimonio, SEMANAS_POR_MES, DIAS_SEMANA, ehSemanal, pagamentosNoMes, temContas, contaAtiva, ocorrencias, contasNoPeriodo, rendaNoPeriodo, rendaDoMes, rendaSemanal, custoDoMes, sobraDoMes, semanaReal, custoMensal, custoSemanal, sobraSemanal, liberacoes, lerListaContas, aporteLiquidoMes, taxaPoupanca, CHEFES, CHEFES_ESPECIAIS, chefeDoMes, CHEFINHOS, chefinhoDaSemana, historicoChefinhos, historicoChefes, sequenciaAte, sequenciaAtual, multiplicador, MISSOES, missoesDaSemana, progressoMissao, INSIGNIAS, insigniasConquistadas, xpTotal, xpParaNivelTreinador, nivelTreinador, tituloTreinador, energia, ritmoMensal, projecaoEvolucao, dicasProfessor, nomeAtual, MOEDAS, definirMoeda, simboloMoeda, dinheiro, lerNumero, comecouEm, situacao, contasAtrasadas, proximasContas, saldoReserva, guardadoNoPeriodo, minimoSemana, semanasGuardar, sequenciaSemanas, xpGuardiao, EVOLUCOES_GUARDIAO, nivelGuardiao, xpDoNivel, estagioGuardiao, hpGuardiao };
+// ---------- Saldo real da conta: quais contas ele já garante ----------
+function proximoPagamento(estado, hoje = hojeISO()) {
+  return datasNoDiaDaSemana(somarDias(hoje, 1), somarDias(hoje, 7), diaPag(estado))[0];
+}
+// Separa o saldo para as contas não pagas, em ordem de vencimento, até a primeira que não cabe
+function cobertura(estado, hoje = hojeISO()) {
+  const c = estado.conta;
+  if (!c || !(c.saldo >= 0)) return null;
+  const desde = comecouEm(estado);
+  const pend = ocorrencias(estado, desde, somarDias(hoje, 45)).filter((o) => !o.paga);
+  let resto = c.saldo;
+  const garantidas = [];
+  let descoberta = null;
+  for (const o of pend) {
+    if (resto + 0.001 >= o.valor) { resto -= o.valor; garantidas.push(o); } else { descoberta = o; break; }
+  }
+  const prox = proximoPagamento(estado, hoje);
+  const ateProx = pend.filter((o) => o.venc < prox).reduce((t, o) => t + o.valor, 0);
+  return { saldo: c.saldo, em: c.em, garantidas, chaves: new Set(garantidas.map((o) => o.chave)), descoberta,
+    ate: garantidas.length ? garantidas[garantidas.length - 1].venc : null, proximoPagamento: prox, livre: c.saldo - ateProx };
+}
+
+// ---------- Criaturas extras: ganhas com desafios de hábito ----------
+function desafiosCaptura(estado, hoje = hojeISO()) {
+  const desde = comecouEm(estado);
+  const ss = semanasGuardar(estado, hoje);
+  const oc = ocorrencias(estado, desde, hoje);
+  const emDia = oc.filter((o) => situacao(o, hoje, desde) === "paga").length;
+  const custoDia = custoMensal(estado, hoje) * 12 / 365;
+  const dias = custoDia > 0 ? saldoReserva(estado) / custoDia : 0;
+  let maiorSeq = 0, seq = 0;
+  for (const w of ss) { if (w.ok && w.alvo > 0) seq++; else if (!w.dispensada && !w.emAndamento) seq = 0; maiorSeq = Math.max(maiorSeq, seq); }
+  const diasSaldo = new Set((estado.conta?.historico || [])).size;
+  let mesPerfeito = false;
+  for (let m = mesDe(desde); m < mesDe(hoje); m = somarMes(m, 1)) {
+    const lista = ocorrencias(estado, `${m}-01` < desde ? desde : `${m}-01`, ultimoDia(m));
+    if (lista.length && lista.every((o) => situacao(o, hoje, desde) === "paga")) mesPerfeito = true;
+  }
+  const d = (id, desc, atual, alvo) => ({ id, desc, atual: Math.min(atual, alvo), alvo, ok: atual >= alvo });
+  return [
+    d("rendafixa", "Guarde o mínimo da semana pela 1ª vez", ss.filter((w) => w.ok && w.alvo > 0).length, 1),
+    d("acoes", "Pague 10 contas em dia", emDia, 10),
+    d("fiis", "Reserva cobrindo 7 dias de contas", Math.floor(dias), 7),
+    d("exterior", "4 semanas seguidas guardando o mínimo", maiorSeq, 4),
+    d("cripto", "Atualize o saldo da conta em 7 dias diferentes", diasSaldo, 7),
+    d("sonhos", "Um mês inteiro com todas as contas pagas em dia", mesPerfeito ? 1 : 0, 1),
+    d("previdencia", "Reserva cobrindo 1 mês de contas", Math.floor(dias), 30)
+  ];
+}
+
+return { ESPECIES, TIME_PADRAO, TAMANHO_TIME, EVOLUCOES, NIVEL_MAX, saldoParaNivel, nivelPorSaldo, estagioPorNivel, hojeISO, mesDe, somarMes, mesesEntre, semanaISO, inicioSemana, somarDias, estadoInicial, efeitoNoSaldo, saldos, patrimonio, SEMANAS_POR_MES, DIAS_SEMANA, ehSemanal, pagamentosNoMes, temContas, contaAtiva, ocorrencias, contasNoPeriodo, rendaNoPeriodo, rendaDoMes, rendaSemanal, custoDoMes, sobraDoMes, semanaReal, custoMensal, custoSemanal, sobraSemanal, liberacoes, lerListaContas, aporteLiquidoMes, taxaPoupanca, CHEFES, CHEFES_ESPECIAIS, chefeDoMes, CHEFINHOS, chefinhoDaSemana, historicoChefinhos, historicoChefes, sequenciaAte, sequenciaAtual, multiplicador, MISSOES, missoesDaSemana, progressoMissao, INSIGNIAS, insigniasConquistadas, xpTotal, xpParaNivelTreinador, nivelTreinador, tituloTreinador, energia, ritmoMensal, projecaoEvolucao, dicasProfessor, nomeAtual, MOEDAS, definirMoeda, simboloMoeda, dinheiro, lerNumero, comecouEm, situacao, contasAtrasadas, proximasContas, saldoReserva, guardadoNoPeriodo, minimoSemana, semanasGuardar, sequenciaSemanas, xpGuardiao, EVOLUCOES_GUARDIAO, nivelGuardiao, xpDoNivel, estagioGuardiao, hpGuardiao, proximoPagamento, cobertura, desafiosCaptura };
 })();
 const S = (() => {
 // Upa Grana — criaturas originais em pixel art.
@@ -1799,33 +1864,49 @@ function fecharModal() { $("#modal").hidden = true; R.definirMoeda(estado.perfil
 function snapshot() {
   const xp = R.xpGuardiao(estado);
   const sem = R.semanasGuardar(estado);
-  return { xp, nivel: R.nivelGuardiao(xp), minimoOk: Boolean(sem.length && sem[sem.length - 1].ok && sem[sem.length - 1].alvo > 0) };
+  const estagios = { reserva: R.estagioGuardiao(R.nivelGuardiao(xp)) };
+  for (const [id, c] of Object.entries(estado.capturas || {})) estagios[id] = R.estagioGuardiao(R.nivelGuardiao(Math.max(0, xp - c.xp)));
+  return { xp, nivel: R.nivelGuardiao(xp), estagios, minimoOk: Boolean(sem.length && sem[sem.length - 1].ok && sem[sem.length - 1].alvo > 0) };
 }
+const nivelDe = (id, xp) => R.nivelGuardiao(id === "reserva" ? xp : Math.max(0, xp - (estado.capturas?.[id]?.xp ?? xp)));
 function compararEventos(antes) {
-  const d = snapshot(), fila = [];
-  if (d.xp > antes.xp) toast("⭐", `+${d.xp - antes.xp} XP`);
-  if (d.nivel > antes.nivel) {
-    const ea = R.estagioGuardiao(antes.nivel), ed = R.estagioGuardiao(d.nivel);
-    if (ed > ea) fila.push({ tipo: "evoluiu", de: ea, para: ed });
-    else toast(imgSprite("reserva", ed, "mini"), `${ESPECIES.reserva.nomes[ed]} subiu para o nível ${d.nivel}!`);
+  const fila = [];
+  // novas criaturas
+  estado.capturas = estado.capturas || {};
+  const xpAgora = R.xpGuardiao(estado);
+  for (const d of R.desafiosCaptura(estado)) {
+    if (d.ok && !estado.capturas[d.id]) { estado.capturas[d.id] = { em: hoje(), xp: xpAgora }; fila.push({ tipo: "captura", id: d.id, desc: d.desc }); salvar(); }
   }
+  const d = snapshot();
+  if (d.xp > antes.xp) toast("⭐", `+${d.xp - antes.xp} XP`);
+  for (const [id, ed] of Object.entries(d.estagios)) {
+    const ea = antes.estagios[id];
+    if (ea != null && ed > ea) fila.push({ tipo: "evoluiu", id, de: ea, para: ed });
+  }
+  if (d.nivel > antes.nivel && !fila.some((f) => f.tipo === "evoluiu" && f.id === "reserva")) toast(imgSprite("reserva", d.estagios.reserva, "mini"), `${ESPECIES.reserva.nomes[d.estagios.reserva]} subiu para o nível ${d.nivel}!`);
   if (!antes.minimoOk && d.minimoOk) fila.push({ tipo: "minimo" });
   render();
   (async () => { for (const ev of fila) await mostrarEvento(ev); render(); })();
 }
 function mostrarEvento(ev) {
   return new Promise((resolve) => {
-    const box = $("#evento"), e = ESPECIES.reserva;
+    const box = $("#evento"), e = ESPECIES[ev.id || "reserva"];
+    box.hidden = false;
     if (ev.tipo === "evoluiu") {
-      box.innerHTML = palco(imgSprite("reserva", ev.de), "piscando") + `<h2>O quê? ${esc(e.nomes[ev.de])} está evoluindo!</h2><p>&nbsp;</p>`;
-      box.hidden = false;
+      box.innerHTML = palco(imgSprite(ev.id, ev.de), "piscando") + `<h2>O quê? ${esc(e.nomes[ev.de])} está evoluindo!</h2><p>&nbsp;</p>`;
       setTimeout(() => {
-        box.innerHTML = palco(imgSprite("reserva", ev.para), "surge") + `<h2>${esc(e.nomes[ev.de])} evoluiu para ${esc(e.nomes[ev.para])}!</h2><p>Seus hábitos estão ficando fortes.</p><button class="botao">Incrível!</button>`;
+        box.innerHTML = palco(imgSprite(ev.id, ev.para), "surge") + `<h2>${esc(e.nomes[ev.de])} evoluiu para ${esc(e.nomes[ev.para])}!</h2><p>Seus hábitos estão ficando fortes.</p><button class="botao">Incrível!</button>`;
         confete(); fecharCom(box, resolve);
       }, 2200);
+    } else if (ev.tipo === "captura") {
+      box.innerHTML = palco(imgSprite(ev.id, -1), "piscando") + `<h2>Um ovo apareceu!</h2><p>Desafio cumprido: ${esc(ev.desc)}</p>`;
+      setTimeout(() => {
+        box.innerHTML = palco(imgSprite(ev.id, 0), "surge") + `<h2>${esc(e.nomes[0])} entrou no seu time!</h2><p>Tipo ${esc(e.tipo)}. Ele cresce com o XP que você ganhar daqui em diante.</p><button class="botao">Bem-vindo!</button>`;
+        confete(); fecharCom(box, resolve);
+      }, 1800);
     } else {
       box.innerHTML = palco("🛡️", "surge") + `<h2>Mínimo da semana guardado!</h2><p>+50 XP · sequência de ${R.sequenciaSemanas(estado)} semana(s) 🔥</p><button class="botao">Boa!</button>`;
-      box.hidden = false; confete(); fecharCom(box, resolve);
+      confete(); fecharCom(box, resolve);
     }
   });
 }
@@ -1836,10 +1917,11 @@ const quando = (d) => { const n = diasAte(d); return n === 0 ? "hoje" : n === 1 
 const DIAS_CURTOS = ["dom", "seg", "ter", "qua", "qui", "sex", "sáb"];
 const diaSemana = (d) => DIAS_CURTOS[new Date(d + "T12:00:00").getDay()];
 
-function itemConta(o, desde) {
+function itemConta(o, desde, cob = R.cobertura(estado)) {
   const st = R.situacao(o, hoje(), desde);
-  const sub = st === "paga" ? `paga ✅` : st === "paga-atrasada" ? "paga com atraso" : st === "atrasada" ? `⚠️ venceu ${quando(o.venc)}` : st === "antiga" ? "antes de começar" : o.semDia ? "até o fim do mês" : `${diaSemana(o.venc)} ${dataBR(o.venc).slice(0, 5)} · ${quando(o.venc)}`;
-  return `<label class="conta-item ${o.paga ? "paga" : ""} ${st === "atrasada" ? "atrasada" : ""} ${st === "hoje" ? "vence-hoje" : ""}">
+  const garantida = !o.paga && cob?.chaves.has(o.chave);
+  const sub = st === "paga" ? `paga ✅` : st === "paga-atrasada" ? "paga com atraso" : st === "atrasada" ? `⚠️ venceu ${quando(o.venc)}` : st === "antiga" ? "antes de começar" : (garantida ? "🛡️ garantida · " : "") + (o.semDia ? "até o fim do mês" : `${diaSemana(o.venc)} ${dataBR(o.venc).slice(0, 5)} · ${quando(o.venc)}`);
+  return `<label class="conta-item ${o.paga ? "paga" : ""} ${garantida ? "garantida" : ""} ${st === "atrasada" ? "atrasada" : ""} ${st === "hoje" ? "vence-hoje" : ""}">
     <input type="checkbox" data-paga="${esc(o.chave)}" data-venc="${o.venc}" ${o.paga ? "checked" : ""} aria-label="Paguei ${esc(o.conta.nome)}">
     <span class="nome">${esc(o.conta.nome)}<small>${sub}</small></span>
     <span class="v">${dinheiro(o.valor)}</span></label>`;
@@ -1850,6 +1932,8 @@ function render() {
   renderInicio();
   renderContas();
   renderHistorico();
+  renderTime();
+  renderSaldo();
 }
 
 function renderInicio() {
@@ -1906,6 +1990,80 @@ function renderInicio() {
     <div class="reserva-num">${dinheiro(reserva)}</div>
     ${custoDia ? `<p class="muted" style="margin:2px 0 8px">Cobre <b>${reserva < custoDia ? "menos de 1 dia" : Math.floor(reserva / custoDia) + " dia(s)"}</b> das suas contas.${reserva < metaReserva ? ` Primeira meta: 1 mês de contas (${dinheiro(metaReserva)}).` : " 1 mês de contas garantido! Próxima meta: 3 meses."}</p>
     <div class="barra"><i style="width:${Math.min(100, (reserva / (reserva < metaReserva ? metaReserva : metaReserva * 3)) * 100)}%"></i></div>` : ""}`;
+}
+
+function renderSaldo() {
+  const cob = R.cobertura(estado);
+  if (!R.temContas(estado)) { $("#card-saldo").hidden = true; return; }
+  $("#card-saldo").hidden = false;
+  if (!cob) {
+    $("#card-saldo").innerHTML = `<div class="rotulo">SALDO DA CONTA</div>
+      <p class="muted" style="margin:6px 0 10px">Coloque o saldo real do banco e eu mostro quais contas ele já garante.</p>
+      <button class="botao grande-btn" data-acao="saldo" style="margin-top:0">🏦 Atualizar saldo</button>`;
+    return;
+  }
+  const dias = diasAte(cob.em);
+  const prox = cob.proximoPagamento;
+  $("#card-saldo").innerHTML = `<div class="rotulo">SALDO DA CONTA · ${dias === 0 ? "atualizado hoje" : `atualizado há ${-dias} dia(s)`}</div>
+    <div class="saldo-linha"><div class="reserva-num">${dinheiro(cob.saldo)}</div><button class="botao mini sec" data-acao="saldo">🏦 Atualizar</button></div>
+    <p style="margin:4px 0">${cob.garantidas.length ? `🛡️ Garante <b>${cob.garantidas.length} conta(s)</b> até <b>${dataBR(cob.ate).slice(0, 5)}</b>.` : "Ainda não garante a próxima conta."}
+    ${cob.descoberta ? ` Falta ${dinheiro(cob.descoberta.valor - (cob.saldo - cob.garantidas.reduce((t, o) => t + o.valor, 0)))} para ${esc(cob.descoberta.conta.nome)} (${dataBR(cob.descoberta.venc).slice(0, 5)}).` : ""}</p>
+    ${prox ? `<p class="muted" style="margin:0;font-size:13px">${cob.livre >= 0 ? `Livre até o pagamento de ${diaSemana(prox)} ${dataBR(prox).slice(0, 5)}: <b class="pos">${dinheiro(cob.livre)}</b>${cob.livre >= 1 ? " → dá para guardar." : ""}` : `Até o pagamento de ${diaSemana(prox)} ${dataBR(prox).slice(0, 5)} faltam <b class="neg">${dinheiro(-cob.livre)}</b> para as contas. Segure os gastos.`}</p>` : ""}`;
+}
+
+function renderTime() {
+  const xp = R.xpGuardiao(estado), desafios = R.desafiosCaptura(estado);
+  const slot = (id) => {
+    const e = ESPECIES[id], nv = nivelDe(id, xp), est = R.estagioGuardiao(nv);
+    const base = id === "reserva" ? 0 : estado.capturas[id].xp;
+    const a = R.xpDoNivel(nv), b = R.xpDoNivel(nv + 1), x = Math.max(0, xp - base);
+    return `<div class="slot ${id === "reserva" ? "lider" : ""}" style="--cor:${e.cor}">
+      <span class="cursor">▶</span>
+      <span class="slot-sprite">${imgSprite(id, est, "pula")}</span>
+      <span class="slot-info">
+        <span class="slot-linha"><span class="slot-nome">${esc(e.nomes[est])}</span><span class="slot-nv">Nv${nv}</span></span>
+        <span class="slot-dica">${esc(e.tipo)}${est < 2 ? ` · evolui no Nv${R.EVOLUCOES_GUARDIAO[est]}` : " · forma final"}</span>
+        <span class="exp"><i style="width:${Math.min(100, ((x - a) / (b - a)) * 100)}%"></i></span>
+      </span></div>`;
+  };
+  estado.capturas = estado.capturas || {};
+  const donos = ["reserva", ...Object.keys(estado.capturas)];
+  const falta = desafios.filter((d) => !estado.capturas[d.id]);
+  $("#party-time").innerHTML = `<div class="party">
+    <div class="party-topo"><span>TIME</span><span>${donos.length}/${desafios.length + 1}</span></div>
+    ${donos.map(slot).join("")}
+    ${falta.map((d) => `<div class="slot slot-ovo">
+      <span class="cursor"></span>
+      <span class="slot-sprite"><img class="px px-ovo sombra-ovo" src="${spriteURL(d.id, -1)}" alt=""></span>
+      <span class="slot-info"><span class="slot-nome">???</span>
+        <span class="slot-dica">${esc(d.desc)}</span>
+        <span class="slot-linha slot-sub"><span class="exp" style="margin-right:8px"><i style="width:${(d.atual / d.alvo) * 100}%"></i></span><span>${d.atual}/${d.alvo}</span></span>
+      </span></div>`).join("")}
+    <div class="caixa-texto">${falta.length ? "Cumpra desafios para chocar novos ovos. Toda criatura cresce com o XP dos seus hábitos." : "Time completo! Agora é evoluir todo mundo."}<span class="seta">▼</span></div>
+  </div>`;
+}
+
+function modalSaldo() {
+  const c = estado.conta;
+  abrirModal(`<h3>🏦 Saldo real da conta</h3>
+    <p class="muted" style="margin-top:-6px">Abra o app do banco e coloque o saldo de agora. Eu separo esse dinheiro para as próximas contas, por ordem de vencimento.</p>
+    <label class="campo"><span>Saldo (${R.simboloMoeda()})</span><input id="s-valor" inputmode="decimal" value="${c ? c.saldo : ""}" placeholder="0"></label>
+    <div class="rodape-botoes"><button class="botao" id="s-ok">Atualizar</button></div>`, (el) => {
+    setTimeout(() => { const i = $("#s-valor", el); i.focus(); i.select(); }, 50);
+    $("#s-ok", el).onclick = () => {
+      const txt = $("#s-valor", el).value.trim();
+      if (!txt) return toast("⚠️", "Informe o saldo.");
+      const antes = snapshot();
+      const h = hoje();
+      estado.conta = { saldo: lerNumero(txt), em: h, historico: [...new Set([...(estado.conta?.historico || []), h])].slice(-400) };
+      estado.garantidas = estado.garantidas || {};
+      const cob = R.cobertura(estado);
+      let novas = 0;
+      for (const o of cob.garantidas) if (o.venc > h && !estado.garantidas[o.chave]) { estado.garantidas[o.chave] = h; novas++; }
+      salvar(); fecharModal(); compararEventos(antes);
+      toast("🛡️", cob.garantidas.length ? `${cob.garantidas.length} conta(s) garantida(s) até ${dataBR(cob.ate).slice(0, 5)}${novas ? ` · +${novas * 10} XP` : ""}` : "Saldo atualizado.");
+    };
+  });
 }
 
 function renderContas() {
@@ -1970,6 +2128,7 @@ function modalGuardar(tipo = "aporte") {
       if (tipo === "resgate" && v > R.saldoReserva(estado) + 0.001) return toast("⚠️", `A reserva tem ${dinheiro(R.saldoReserva(estado))}.`);
       const antes = snapshot();
       estado.movs.push({ id: uid(), data: $("#g-data", el).value || hoje(), tipo, pilar: "reserva", valor: v, nota: $("#g-nota", el).value.trim() });
+      if (estado.conta) estado.conta.saldo = Math.round((estado.conta.saldo + (tipo === "aporte" ? -v : v)) * 100) / 100; // dinheiro sai/volta da conta
       salvar(); fecharModal(); compararEventos(antes);
     };
   });
@@ -2056,10 +2215,13 @@ document.addEventListener("click", async (ev) => {
   const ir = t.closest("[data-ir]");
   if (ir) return irPara(ir.dataset.ir);
   if (t.closest('[data-acao="guardar"]')) return modalGuardar();
+  if (t.closest('[data-acao="saldo"]')) return modalSaldo();
   const pg = t.closest("[data-paga]");
   if (pg) {
     const antes = snapshot();
     estado.pagas = estado.pagas || {};
+    const oc = R.ocorrencias(estado, pg.dataset.venc, pg.dataset.venc).find((o) => o.chave === pg.dataset.paga);
+    if (estado.conta && oc) estado.conta.saldo = Math.round((estado.conta.saldo + (pg.checked ? -oc.valor : oc.valor)) * 100) / 100; // pagou pela conta do banco
     if (pg.checked) {
       estado.pagas[pg.dataset.paga] = hoje(); // data em que pagou: antes ou no vencimento = em dia
       toast(pg.dataset.venc >= hoje() ? "✅" : "😮‍💨", pg.dataset.venc >= hoje() ? "Paga em dia! +20 XP" : "Paga com atraso. +5 XP");
