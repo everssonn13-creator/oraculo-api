@@ -244,6 +244,34 @@ function render() {
   renderContas();
 }
 
+// Sprite pixelado: desenha o emoji pequeno num canvas e amplia sem suavizar (visual de jogo retrô)
+const cacheSprites = new Map();
+function pixel(emoji, coroa = false) {
+  const k = emoji + (coroa ? "+" : "");
+  if (cacheSprites.has(k)) return cacheSprites.get(k);
+  let url = "";
+  try {
+    const c = document.createElement("canvas");
+    c.width = c.height = 28;
+    const g = c.getContext("2d");
+    g.textAlign = "center"; g.textBaseline = "middle";
+    g.font = '21px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif';
+    g.fillText(emoji, 14, 16);
+    if (coroa) { g.font = '9px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif'; g.fillText("👑", 22, 5); }
+    url = c.toDataURL();
+  } catch {}
+  cacheSprites.set(k, url);
+  return url;
+}
+function spritePx(id, saldo, cls = "") {
+  const e = ESPECIES[id], n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
+  const emoji = est < 0 ? "🥚" : e.formas[est];
+  const en = est < 0 ? null : R.energia(estado, id);
+  const url = pixel(emoji, est === 2);
+  const classes = `px ${cls} ${est < 0 ? "px-ovo" : "px-e" + est} ${en && en.pct < 50 ? "px-fome" : ""}`;
+  return url ? `<img class="${classes}" src="${url}" alt="${esc(est < 0 ? "Ovo" : e.nomes[est])}" style="--cor:${e.cor}">` : `<span class="${classes}">${emoji}</span>`;
+}
+
 function spriteHTML(id, saldo, extra = "") {
   const e = ESPECIES[id];
   const n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
@@ -347,24 +375,29 @@ function renderTime() {
     <div class="stat"><small>Patrimônio</small><b>${dinheiro(pat)}</b></div>
     <div class="stat"><small>Reserva cobre</small><b>${custo ? (s.reserva / custo).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + " meses" : "—"}</b></div>
     <div class="stat"><small>Renda passiva/mês</small><b>${dinheiro(rendUlt)}</b></div>`;
-  $("#grade-time").innerHTML = estado.time.map((id) => {
-    const e = ESPECIES[id], saldo = s[id] || 0, n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
-    if (est < 0) return `<button class="criatura ovo-card" style="--cor:${e.cor}" data-criatura="${id}">
-      <div class="sprite">${spriteHTML(id, 0)}</div>
-      <h4>Ovo misterioso</h4><span class="tipo">${esc(e.tipo)}</span>
-      <div class="saldo">${esc(e.pilar)}<br>Faça um aporte para chocar</div></button>`;
-    const nA = R.saldoParaNivel(n), nB = R.saldoParaNivel(Math.min(R.NIVEL_MAX, n + 1));
-    const prog = n >= R.NIVEL_MAX ? 100 : ((saldo - nA) / (nB - nA)) * 100;
-    const en = R.energia(estado, id);
-    return `<button class="criatura" style="--cor:${e.cor}" data-criatura="${id}">
-      <div class="sprite">${spriteHTML(id, saldo)}</div>
-      <div class="cab"><h4>${esc(e.nomes[est])}</h4><span class="nv">NV ${n}</span></div>
-      <span class="tipo">${esc(e.tipo)}</span>
-      <div class="saldo">${dinheiro(saldo)}</div>
-      <div class="barra"><i style="width:${prog}%"></i></div>
-      <div class="legenda"><span>${pat > 0 ? pct(saldo / pat) : "0%"} do total</span><span>${en ? (en.pct < 50 ? "😫 com fome" : en.pct < 100 ? "😐 " + en.pct + "%" : "😄 cheio") : ""}</span></div>
-    </button>`;
-  }).join("");
+  const vivos = estado.time.filter((id) => (s[id] || 0) > 0).length;
+  $("#grade-time").innerHTML = `<div class="party">
+    <div class="party-topo"><span>TIME</span><span>${vivos}/${estado.time.length} chocados</span></div>
+    ${estado.time.map((id, i) => {
+      const e = ESPECIES[id], saldo = s[id] || 0, n = R.nivelPorSaldo(saldo), est = R.estagioPorNivel(n);
+      const en = R.energia(estado, id);
+      const hp = est < 0 ? 0 : en ? en.pct : 100;
+      const nA = R.saldoParaNivel(n), nB = R.saldoParaNivel(Math.min(R.NIVEL_MAX, n + 1));
+      const exp = est < 0 ? 0 : n >= R.NIVEL_MAX ? 100 : ((saldo - nA) / (nB - nA)) * 100;
+      return `<button class="slot ${i === 0 ? "lider" : ""} ${est < 0 ? "slot-ovo" : ""}" style="--cor:${e.cor}" data-criatura="${id}">
+        <span class="cursor">▶</span>
+        <span class="slot-sprite">${spritePx(id, saldo, "pula")}</span>
+        <span class="slot-info">
+          <span class="slot-linha"><span class="slot-nome">${esc(est < 0 ? "Ovo" : e.nomes[est])}</span><span class="slot-nv">${est < 0 ? "" : "Nv" + n}</span></span>
+          ${est < 0 ? `<span class="slot-dica">${esc(e.pilar)} · choca no 1º aporte</span>` : `
+          <span class="hp"><b>HP</b><span class="hp-barra ${hp < 25 ? "baixo" : hp < 55 ? "medio" : ""}"><i style="width:${hp}%"></i></span></span>
+          <span class="slot-linha slot-sub"><span>${dinheiro(saldo)}</span><span>${hp}/100</span></span>
+          <span class="exp"><i style="width:${exp}%"></i></span>`}
+        </span>
+      </button>`;
+    }).join("")}
+    <div class="caixa-texto">${vivos ? `Escolha uma criatura.<br>Patrimônio: ${dinheiro(pat)}` : "Seus ovos estão esperando!<br>Faça um aporte para chocar o primeiro."}<span class="seta">▼</span></div>
+  </div>`;
 }
 
 function renderConquistas() {
@@ -592,21 +625,30 @@ function modalCriatura(id) {
   const proxNv = Math.min(R.NIVEL_MAX, n + 1);
   const aportado = estado.movs.filter((m) => m.pilar === id && m.tipo === "aporte").reduce((a, m) => a + m.valor, 0);
   const rend = estado.movs.filter((m) => m.pilar === id && m.tipo === "rendimento").reduce((a, m) => a + m.valor, 0);
-  abrirModal(`<div class="detalhe-topo" style="--cor:${e.cor}">
-      ${spriteHTML(id, s)}
-      <h3>${est < 0 ? "Ovo de " + esc(e.nomes[0]) : esc(e.nomes[est])}</h3>
-      <span class="tipo criatura" style="--cor:${e.cor};display:inline-block;padding:2px 8px;border-radius:6px;background:${e.cor};color:#1a1530;font-weight:900;font-size:11px;border:0;box-shadow:none">${esc(e.tipo)} · ${esc(e.pilar)}</span>
-      <div class="evolucoes">${e.formas.map((f, i) => `<span class="${i > est ? "apagada" : ""}" title="${esc(e.nomes[i])}">${f}</span>${i < 2 ? `<small>nv ${R.EVOLUCOES[i]} ▸</small>` : ""}`).join("")}</div>
-    </div>
-    <p class="muted" style="text-align:center;margin:0">${esc(e.dica)}</p>
-    <div class="info-lista">
-      <div><span>Nível</span><b>${n} ${n < R.NIVEL_MAX ? `(próximo em ${dinheiro(R.saldoParaNivel(proxNv) - s)})` : "MÁX"}</b></div>
-      <div><span>Saldo</span><b>${dinheiro(s)}</b></div>
-      <div><span>Total aportado</span><b>${dinheiro(aportado)}</b></div>
-      <div><span>Rendimentos recebidos</span><b>${dinheiro(rend)}</b></div>
-      <div><span>Ritmo (média 3 meses)</span><b>${dinheiro(ritmo)}/mês</b></div>
-      <div><span>Próxima evolução</span><b>${pr ? `NV ${pr.alvoNivel} · ${pr.meses ? `~${pr.meses} ${pr.meses === 1 ? "mês" : "meses"} no ritmo atual` : `faltam ${dinheiro(pr.falta)}`}` : "Forma final 👑"}</b></div>
-      <div><span>Energia</span><b>${en ? `${en.pct}% · último aporte há ${en.dias} dia(s)` : "—"}</b></div>
+  const num = String(Object.keys(ESPECIES).indexOf(id) * 3 + Math.max(0, est) + 1).padStart(3, "0");
+  const hp = est < 0 ? 0 : en ? en.pct : 100;
+  const nA = R.saldoParaNivel(n), nB = R.saldoParaNivel(proxNv);
+  const exp = est < 0 ? 0 : n >= R.NIVEL_MAX ? 100 : ((s - nA) / (nB - nA)) * 100;
+  abrirModal(`<div class="ficha" style="--cor:${e.cor}">
+      <div class="ficha-topo">
+        <span class="ficha-num">Nº${num}</span>
+        <span class="ficha-nome">${est < 0 ? "Ovo" : esc(e.nomes[est])}</span>
+        <span class="ficha-nv">${est < 0 ? "" : "Nv" + n}</span>
+      </div>
+      <div class="ficha-palco">${spritePx(id, s, "grande pula")}</div>
+      <div class="ficha-tipo"><span class="tag-tipo">${esc(e.tipo.toUpperCase())}</span><span>${esc(e.pilar)}</span></div>
+      ${est < 0 ? "" : `<div class="hp"><b>HP</b><span class="hp-barra ${hp < 25 ? "baixo" : hp < 55 ? "medio" : ""}"><i style="width:${hp}%"></i></span></div>
+      <div class="ficha-exp"><span>EXP</span><span class="exp"><i style="width:${exp}%"></i></span><span>${n < R.NIVEL_MAX ? "faltam " + dinheiro(nB - s) : "MÁX"}</span></div>`}
+      <div class="ficha-stats">
+        <div><span>SALDO</span><b>${dinheiro(s)}</b></div>
+        <div><span>APORTADO</span><b>${dinheiro(aportado)}</b></div>
+        <div><span>RENDIMENTOS</span><b>${dinheiro(rend)}</b></div>
+        <div><span>RITMO/MÊS</span><b>${dinheiro(ritmo)}</b></div>
+        <div><span>ENERGIA</span><b>${en ? (en.dias === 0 ? "aporte hoje" : `último aporte há ${en.dias}d`) : "—"}</b></div>
+        <div><span>EVOLUÇÃO</span><b>${pr ? `Nv${pr.alvoNivel} · ${pr.meses ? `~${pr.meses} ${pr.meses === 1 ? "mês" : "meses"}` : `faltam ${dinheiro(pr.falta)}`}` : "forma final"}</b></div>
+      </div>
+      <div class="ficha-evo">${e.formas.map((f, i) => `<span class="${i > est ? "sombra" : ""}" title="${esc(i > est ? "???" : e.nomes[i])}"><img class="px" src="${pixel(f, i === 2)}" alt=""><small>${i > est ? "???" : esc(e.nomes[i])}</small></span>${i < 2 ? `<em>Nv${R.EVOLUCOES[i]}▸</em>` : ""}`).join("")}</div>
+      <div class="caixa-texto pequena">${esc(e.dica)}</div>
     </div>
     <div class="acoes-grade">
       <button class="botao" data-mov="aporte">⬆️ Aportar</button>
